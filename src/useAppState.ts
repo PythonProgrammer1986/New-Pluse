@@ -8,13 +8,39 @@ import { INITIAL_STATE, INITIAL_PROJECT_MATRICES, INITIAL_STICKY_NOTES } from '.
 import { convertOperationalDataToAppState } from './linkOperationalDataset';
 
 const LOCAL_STORAGE_KEY = 'daily_pulse_huddleboards_state_v1';
+const TRANSFERRED_DATASET_KEY = 'daily_pulse_transferred_dataset_version';
+const CURRENT_DATASET_VERSION = '448336d1_v2';
 
 const generateId = (prefix: string) => `${prefix}-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
 
 /**
- * Computes green/red target state consistently across widget creation, updates, and Excel sync.
+ * Returns today's local date in YYYY-MM-DD format.
  */
-export function computeMetricState(widget: Pick<MetricWidget, 'id' | 'title' | 'pillar' | 'type' | 'actual' | 'target' | 'state'>): 'green' | 'red' {
+export function getLocalTodayDateStr(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/**
+ * Returns true when a widget has an active completion date strictly before today.
+ */
+export function isWidgetCompletionOverdue(widget: Pick<MetricWidget, 'completionDate'>): boolean {
+  if (!widget.completionDate) return false;
+  return widget.completionDate < getLocalTodayDateStr();
+}
+
+/**
+ * Computes green/red target state consistently across widget creation, updates, completion-date checks, and Excel sync.
+ */
+export function computeMetricState(
+  widget: Pick<MetricWidget, 'id' | 'title' | 'pillar' | 'type' | 'actual' | 'target' | 'state' | 'completionDate'>
+): 'green' | 'red' {
+  if (isWidgetCompletionOverdue(widget)) {
+    return 'red';
+  }
   if (widget.actual === undefined || widget.target === undefined) {
     return widget.state || 'green';
   }
@@ -66,6 +92,14 @@ export function useAppState() {
               }
               seen.add(w.id);
               return true;
+            }).map((w: any) => {
+              if (w.completionDate && !w.originalCompletionDate) {
+                w = { ...w, originalCompletionDate: w.completionDate };
+              }
+              if (isWidgetCompletionOverdue(w)) {
+                w = { ...w, state: 'red' };
+              }
+              return w;
             });
           }
           // Deduplicate any legacy action item duplicates
@@ -108,7 +142,39 @@ export function useAppState() {
     }
   }, [state]);
 
-  // Keep saved workspace on mount without overwriting user changes; linked dataset is loaded on demand.
+  // Perform a safe one-time transfer of the newly converted attached dataset (448336d1)
+  // so the updated Pulse Board immediately displays the transferred data without overwriting future edits.
+  const [transferNotice, setTransferNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(TRANSFERRED_DATASET_KEY) === CURRENT_DATASET_VERSION) {
+        return;
+      }
+    } catch {
+      return;
+    }
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch('/converted_daily_pulse_new_format.json');
+        if (!res.ok) return;
+        const converted = await res.json();
+        if (!cancelled && converted && Array.isArray(converted.widgets) && Array.isArray(converted.projectMatrices)) {
+          setState(converted);
+          localStorage.setItem(TRANSFERRED_DATASET_KEY, CURRENT_DATASET_VERSION);
+          setTransferNotice('Cleaned & transferred latest JSON (13 projects, 12 team members, 120 actions, 21 widgets, 336 bookings).');
+        }
+      } catch (e) {
+        console.error('Failed to auto-transfer converted dataset:', e);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const setTeam = (teamName: string) => {
     setState((prev) => ({ ...prev, currentTeam: teamName }));
@@ -123,15 +189,48 @@ export function useAppState() {
       let updatedWidgets = prev.widgets.map((w): MetricWidget => {
         if (w.id === id) {
           const nextWidget: MetricWidget = { ...w, ...updates };
-          
-          // Automatic state check whenever actual or target changes on numeric/gauge/chart widgets
+
+          // Preserve original completion date forever and record revisions when changed
+          if (updates.completionDate !== undefined) {
+            const incomingDate = updates.completionDate.trim();
+            nextWidget.completionDate = incomingDate || undefined;
+
+            if (w.originalCompletionDate) {
+              nextWidget.originalCompletionDate = w.originalCompletionDate;
+            } else if (w.completionDate) {
+              nextWidget.originalCompletionDate = w.completionDate;
+            } else if (incomingDate) {
+              nextWidget.originalCompletionDate = incomingDate;
+            }
+
+            if (w.completionDate && incomingDate && incomingDate !== w.completionDate) {
+              const incomingRevisions = updates.completionDateRevisions;
+              const existingRevisions = w.completionDateRevisions || [];
+              if (!incomingRevisions || incomingRevisions.length <= existingRevisions.length) {
+                nextWidget.completionDateRevisions = [
+                  ...existingRevisions,
+                  {
+                    previousDate: w.completionDate,
+                    date: incomingDate,
+                    revisedAt: getLocalTodayDateStr()
+                  }
+                ];
+              }
+            }
+          } else if (w.originalCompletionDate) {
+            nextWidget.originalCompletionDate = w.originalCompletionDate;
+          }
+
+          // Automatic state check whenever actual, target, or completionDate changes
           if (
             updates.state === undefined &&
-            (updates.actual !== undefined || updates.target !== undefined) &&
-            nextWidget.actual !== undefined &&
-            nextWidget.target !== undefined
+            (updates.actual !== undefined ||
+              updates.target !== undefined ||
+              updates.completionDate !== undefined)
           ) {
             nextWidget.state = computeMetricState(nextWidget);
+          } else if (isWidgetCompletionOverdue(nextWidget)) {
+            nextWidget.state = 'red';
           }
           return nextWidget;
         }
@@ -200,12 +299,12 @@ export function useAppState() {
             return item;
           });
           
-          // If all items are checked, state is green, else red
+          // If all items are checked and not overdue, state is green, else red
           const allChecked = nextChecklist.every((item) => item.checked);
           return {
             ...w,
             checklist: nextChecklist,
-            state: allChecked ? 'green' : 'red'
+            state: allChecked && !isWidgetCompletionOverdue(w) ? 'green' : 'red'
           };
         }
         return w;
@@ -231,9 +330,16 @@ export function useAppState() {
   const addWidget = (newWidget: Omit<MetricWidget, 'id' | 'state'>) => {
     setState((prev) => {
       const id = generateId('custom');
-      const initialState = computeMetricState({ ...newWidget, id, state: 'green' });
-      const widget: MetricWidget = {
+      const baseCompletionDate = newWidget.completionDate?.trim() || undefined;
+      const widgetWithDates: Omit<MetricWidget, 'id' | 'state'> = {
         ...newWidget,
+        completionDate: baseCompletionDate,
+        originalCompletionDate: newWidget.originalCompletionDate || baseCompletionDate,
+        completionDateRevisions: newWidget.completionDateRevisions || []
+      };
+      const initialState = computeMetricState({ ...widgetWithDates, id, state: 'green' });
+      const widget: MetricWidget = {
+        ...widgetWithDates,
         id,
         state: initialState
       };
@@ -336,14 +442,51 @@ export function useAppState() {
     }));
   };
 
+  const computeNextRecurrenceDate = (currentDueDate: string | undefined, recurrence: ActionItem['recurrence']): string => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const parsedDue = currentDueDate ? new Date(`${currentDueDate}T00:00:00`) : new Date(today);
+    const base = Number.isNaN(parsedDue.getTime()) || parsedDue < today ? new Date(today) : parsedDue;
+
+    switch (recurrence) {
+      case 'daily':
+        base.setDate(base.getDate() + 1);
+        break;
+      case 'weekly':
+        base.setDate(base.getDate() + 7);
+        break;
+      case 'biweekly':
+        base.setDate(base.getDate() + 14);
+        break;
+      case 'monthly':
+        base.setMonth(base.getMonth() + 1);
+        break;
+      case 'quarterly':
+        base.setMonth(base.getMonth() + 3);
+        break;
+      default:
+        base.setDate(base.getDate() + 7);
+        break;
+    }
+    return base.toISOString().split('T')[0];
+  };
+
   const addActionItem = (action: Omit<ActionItem, 'id'>) => {
     const newId = generateId('act');
+    const recurrence = action.recurrence && action.recurrence !== 'none'
+      ? action.recurrence
+      : (action.isRepetitive ? 'weekly' : 'none');
+    const isRepetitive = recurrence !== 'none';
+
     setState((prev) => {
       const newAction: ActionItem = {
         ...action,
-        id: newId
+        id: newId,
+        recurrence,
+        isRepetitive,
+        completedCount: action.completedCount ?? 0
       };
-      
+
       // If linked to a deviation, update the deviation's actionItemId
       let updatedDeviations = [...prev.deviations];
       if (action.deviationId) {
@@ -367,12 +510,20 @@ export function useAppState() {
     setState((prev) => {
       const updatedActions = prev.actionItems.map((item) => {
         if (item.id === id) {
-          return { ...item, ...updates };
+          const next = { ...item, ...updates };
+          if (updates.recurrence !== undefined) {
+            next.isRepetitive = updates.recurrence !== 'none';
+          } else if (updates.isRepetitive !== undefined) {
+            next.recurrence = updates.isRepetitive
+              ? (next.recurrence && next.recurrence !== 'none' ? next.recurrence : 'weekly')
+              : 'none';
+          }
+          return next;
         }
         return item;
       });
 
-      // If an action item linked to a deviation is resolved, we can check if we auto-resolve the deviation too!
+      // If an action item linked to a deviation is resolved, auto-resolve the deviation too
       let updatedDeviations = [...prev.deviations];
       const targetAction = updatedActions.find((a) => a.id === id);
       if (targetAction && targetAction.status === 'resolved' && targetAction.deviationId) {
@@ -390,6 +541,26 @@ export function useAppState() {
         deviations: updatedDeviations
       };
     });
+  };
+
+  const rollRepetitiveActionCycle = (id: string) => {
+    const todayStr = new Date().toISOString().split('T')[0];
+    setState((prev) => ({
+      ...prev,
+      actionItems: prev.actionItems.map((item) => {
+        if (item.id !== id) return item;
+        const freq = item.recurrence && item.recurrence !== 'none' ? item.recurrence : 'weekly';
+        return {
+          ...item,
+          isRepetitive: true,
+          recurrence: freq,
+          status: 'open',
+          lastCompletedDate: todayStr,
+          completedCount: (item.completedCount || 0) + 1,
+          dueDate: computeNextRecurrenceDate(item.dueDate, freq)
+        };
+      })
+    }));
   };
 
   const deleteActionItem = (id: string) => {
@@ -440,10 +611,7 @@ export function useAppState() {
     try {
       let res = await fetch('/converted_daily_pulse_new_format.json');
       if (!res.ok) {
-        res = await fetch('/assets/aistudio/File_to_link_732fbf8e.json');
-      }
-      if (!res.ok) {
-        res = await fetch('/assets/aistudio/File_to_link_16492beb.json');
+        res = await fetch('/assets/aistudio/File_to_link_448336d1.json');
       }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const rawData = await res.json();
@@ -451,6 +619,11 @@ export function useAppState() {
         setState(rawData);
       } else {
         setState((prev) => convertOperationalDataToAppState(rawData, prev));
+      }
+      try {
+        localStorage.setItem(TRANSFERRED_DATASET_KEY, CURRENT_DATASET_VERSION);
+      } catch {
+        // ignore storage errors
       }
       return true;
     } catch (e) {
@@ -1152,10 +1325,13 @@ export function useAppState() {
     deleteDeviation,
     addActionItem,
     updateActionItem,
+    rollRepetitiveActionCycle,
     deleteActionItem,
     exportBackup,
     importBackup,
     loadLinkedOperationsFile,
+    transferNotice,
+    clearTransferNotice: () => setTransferNotice(null),
     resetToTemplate,
     saveSnapshot,
     restoreSnapshot,

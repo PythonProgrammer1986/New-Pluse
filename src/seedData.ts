@@ -426,13 +426,17 @@ export const INITIAL_ACTION_ITEMS: ActionItem[] = [
   {
     id: 'act-202',
     pillar: 'Quality',
-    title: 'Add Guide-Rail Teflon Checks to CNC Weekly PM Procedure',
+    title: 'Guide-Rail Teflon Checks — CNC Weekly PM Procedure',
     owner: 'Dave Miller',
-    dueDate: '2026-10-04',
+    dueDate: '2026-11-30',
     priority: 'medium',
     status: 'open',
     deviationId: 'dev-102',
-    notes: 'Draft updated SOP for PM and route to Engineering Manager for signoff.'
+    isRepetitive: true,
+    recurrence: 'weekly',
+    completedCount: 4,
+    lastCompletedDate: '2026-11-23',
+    notes: 'Recurring weekly PM check for CNC guide-rail Teflon wear and alignment.'
   },
   {
     id: 'act-203',
@@ -465,6 +469,34 @@ export const INITIAL_ACTION_ITEMS: ActionItem[] = [
     status: 'open',
     deviationId: 'dev-104',
     notes: 'Design custom delegate fallback rules inside SAP workflow engine.'
+  },
+  {
+    id: 'act-206',
+    pillar: 'Safety',
+    title: 'Daily Station 1-4 LOTO & Light-Curtain Safety Walkaround',
+    owner: 'John Doe',
+    dueDate: '2026-11-27',
+    priority: 'critical',
+    status: 'open',
+    isRepetitive: true,
+    recurrence: 'daily',
+    completedCount: 14,
+    lastCompletedDate: '2026-11-26',
+    notes: 'Mandatory start-of-shift verification of lockout tagout stations and guarding interlocks.'
+  },
+  {
+    id: 'act-207',
+    pillar: 'Quality',
+    title: 'Monthly Torque Wrench & Gauge Calibration Audit',
+    owner: 'Ellen Ripley',
+    dueDate: '2026-12-01',
+    priority: 'high',
+    status: 'in-progress',
+    isRepetitive: true,
+    recurrence: 'monthly',
+    completedCount: 2,
+    lastCompletedDate: '2026-11-01',
+    notes: 'Verify digital torque tool calibration certificates across Assembly Stations 1-4.'
   }
 ];
 

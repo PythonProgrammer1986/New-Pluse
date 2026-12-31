@@ -3,7 +3,7 @@ import { MetricWidget, Pillar, DataPoint, ProjectTrackRecord } from '../types';
 import {
   Shield, Leaf, CheckCircle, TrendingUp, Coins, HardHat,
   Trash2, Edit, Check, Play, Pause, RotateCcw, Info, AlertTriangle,
-  Plus, X, ArrowRight, FolderKanban, Pin
+  Plus, X, ArrowRight, FolderKanban, Pin, Calendar, History
 } from 'lucide-react';
 
 interface WidgetCardProps {
@@ -45,6 +45,10 @@ export default function WidgetCard({
   const [tempDesc, setTempDesc] = useState(widget.description || '');
   const [tempUnit, setTempUnit] = useState(widget.unit || '');
   const [tempOwner, setTempOwner] = useState(widget.owner || '');
+  const [tempCompletionDate, setTempCompletionDate] = useState(widget.completionDate || '');
+  const [showDateRevision, setShowDateRevision] = useState(false);
+  const [revDateInput, setRevDateInput] = useState(widget.completionDate || '');
+  const [revReasonInput, setRevReasonInput] = useState('');
 
   const [isTimerRunning, setIsTimerRunning] = useState(false);
 
@@ -80,17 +84,66 @@ export default function WidgetCard({
   const config = getPillarConfig(widget.pillar);
   const IconComponent = config.icon;
 
+  const getTodayStr = () => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  };
+
+  const todayStr = getTodayStr();
+  const originalDate = widget.originalCompletionDate || widget.completionDate;
+  const activeDate = widget.completionDate;
+  const hasDateRevision = Boolean(originalDate && activeDate && originalDate !== activeDate);
+  const isCompletionOverdue = Boolean(activeDate && activeDate < todayStr);
+  const overdueDays = (() => {
+    if (!isCompletionOverdue || !activeDate) return 0;
+    const msPerDay = 1000 * 60 * 60 * 24;
+    const diff = new Date(`${todayStr}T00:00:00`).getTime() - new Date(`${activeDate}T00:00:00`).getTime();
+    return Math.max(1, Math.round(diff / msPerDay));
+  })();
+  const effectiveState: 'green' | 'red' = isCompletionOverdue ? 'red' : widget.state;
+
+  const handleSaveDateRevision = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = revDateInput.trim();
+    if (!cleaned) return;
+
+    const existingRevisions = widget.completionDateRevisions || [];
+    const nextOriginal = widget.originalCompletionDate || widget.completionDate || cleaned;
+    const nextRevisions =
+      widget.completionDate && cleaned !== widget.completionDate
+        ? [
+            ...existingRevisions,
+            {
+              previousDate: widget.completionDate,
+              date: cleaned,
+              revisedAt: todayStr,
+              ...(revReasonInput.trim() ? { reason: revReasonInput.trim() } : {})
+            }
+          ]
+        : existingRevisions;
+
+    onUpdateValue(widget.id, {
+      completionDate: cleaned,
+      originalCompletionDate: nextOriginal,
+      completionDateRevisions: nextRevisions
+    });
+    setRevReasonInput('');
+    setShowDateRevision(false);
+  };
+
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     const actualNum = parseFloat(tempActual);
     const targetNum = parseFloat(tempTarget);
     const warningNum = parseFloat(tempWarningThreshold);
+    const cleanedDate = tempCompletionDate.trim();
 
     onUpdateValue(widget.id, {
       title: tempTitle,
       description: tempDesc || undefined,
       unit: tempUnit || undefined,
       owner: tempOwner || undefined,
+      ...(cleanedDate !== (widget.completionDate || '') ? { completionDate: cleanedDate } : {}),
       ...(!isNaN(actualNum) ? { actual: actualNum } : {}),
       ...(!isNaN(targetNum) ? { target: targetNum } : {}),
       ...(!isNaN(warningNum) ? { warningThreshold: warningNum } : {})
@@ -212,28 +265,77 @@ export default function WidgetCard({
         }
       }}
       className={`relative bg-white border rounded-xl shadow-xs transition-all duration-200 overflow-hidden flex flex-col h-full cursor-grab active:cursor-grabbing ${
-        isExceedingWarning
+        isExceedingWarning || isCompletionOverdue
           ? 'border-rose-500 ring-2 ring-rose-200'
-          : widget.state === 'red'
+          : effectiveState === 'red'
           ? 'border-rose-300 ring-1 ring-rose-100'
           : 'border-gray-200 hover:border-gray-300'
       }`}
     >
       {/* Header */}
-      <div className="px-4 py-3 border-b border-gray-200 bg-[#F7F8F9] flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0 flex-1">
-          <div className="w-7 h-7 rounded-lg bg-white border border-gray-200 flex items-center justify-center shrink-0">
+      <div className="px-4 py-3 border-b border-gray-200 bg-[#F7F8F9] flex items-start justify-between gap-2">
+        <div className="flex items-start gap-2 min-w-0 flex-1">
+          <div className="w-7 h-7 rounded-lg bg-white border border-gray-200 flex items-center justify-center shrink-0 mt-0.5">
             <IconComponent className={`w-4 h-4 ${config.iconColor}`} />
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <h4 className="font-bold text-[#262A2E] text-[13px] truncate" title={widget.title}>
               {widget.title}
             </h4>
-            <div className="flex items-center gap-1 text-[10px] text-[#6B7280] font-mono">
-              <span className="uppercase font-semibold">Owner:</span>
-              <span className="font-bold text-[#3A3F45] truncate" title={widget.owner || 'Operational Champion'}>
-                {widget.owner || defaultOwner}
-              </span>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-[#6B7280] font-mono mt-0.5">
+              <div className="flex items-center gap-1 min-w-0">
+                <span className="uppercase font-semibold">Owner:</span>
+                <span className="font-bold text-[#3A3F45] truncate" title={widget.owner || 'Operational Champion'}>
+                  {widget.owner || defaultOwner}
+                </span>
+              </div>
+
+              {originalDate ? (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setRevDateInput(activeDate || originalDate);
+                    setShowDateRevision(!showDateRevision);
+                  }}
+                  className="inline-flex flex-wrap items-center gap-1 px-1.5 py-0.5 rounded border border-gray-200 bg-white hover:border-[#FFC20E] hover:bg-[#FFFBEB] transition-colors cursor-pointer"
+                  title="Click to revise completion date (original date is always preserved)"
+                >
+                  <Calendar className="w-2.5 h-2.5 text-[#4B5563] shrink-0" />
+                  <span className={hasDateRevision ? 'text-[#6B7280] line-through' : isCompletionOverdue ? 'text-rose-700 font-bold' : 'text-[#262A2E] font-bold'}>
+                    Orig: {originalDate}
+                  </span>
+                  {hasDateRevision && (
+                    <span className={isCompletionOverdue ? 'text-rose-700 font-black' : 'text-[#1F2328] bg-[#FFFBEB] px-1 rounded font-black'}>
+                      → Rev: {activeDate}
+                    </span>
+                  )}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setRevDateInput(todayStr);
+                    setShowDateRevision(!showDateRevision);
+                  }}
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-dashed border-gray-300 bg-white hover:border-[#FFC20E] hover:bg-[#FFFBEB] text-[#6B7280] hover:text-[#1F2328] transition-colors cursor-pointer"
+                  title="Set date of completion for this KPI tracker"
+                >
+                  <Calendar className="w-2.5 h-2.5 shrink-0" />
+                  <span>Set Due Date</span>
+                </button>
+              )}
+
+              {isCompletionOverdue && (
+                <span
+                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-rose-600 text-white text-[9px] font-black uppercase tracking-wider"
+                  title={`Completion date (${activeDate}) passed ${overdueDays} day(s) ago`}
+                >
+                  <AlertTriangle className="w-2.5 h-2.5" />
+                  <span>Overdue {overdueDays}d</span>
+                </span>
+              )}
             </div>
           </div>
         </div>
@@ -251,15 +353,15 @@ export default function WidgetCard({
           {/* Semantic KPI Status */}
           <span
             className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border ${
-              widget.state === 'red'
+              effectiveState === 'red'
                 ? 'bg-rose-50 text-rose-700 border-rose-200'
                 : 'bg-emerald-50 text-emerald-700 border-emerald-200'
             }`}
           >
-            {widget.state === 'red' ? 'Deviation' : 'On Target'}
+            {effectiveState === 'red' ? 'Deviation' : 'On Target'}
           </span>
 
-          {widget.state === 'red' &&
+          {effectiveState === 'red' &&
             (isInWeeklyAnalysis ? (
               <button
                 type="button"
@@ -333,6 +435,7 @@ export default function WidgetCard({
               setTempActual(widget.actual?.toString() || '');
               setTempTarget(widget.target?.toString() || '');
               setTempWarningThreshold(widget.warningThreshold?.toString() || '');
+              setTempCompletionDate(widget.completionDate || '');
               setIsEditing(!isEditing);
             }}
             className="p-1 hover:bg-gray-200/70 rounded-md text-[#6B7280] hover:text-[#262A2E] transition-colors cursor-pointer"
@@ -351,6 +454,108 @@ export default function WidgetCard({
           </button>
         </div>
       </div>
+
+      {/* Inline Completion Date Revision Drawer */}
+      {showDateRevision && (
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="bg-[#FFFBEB] border-b border-[#FFC20E] px-4 py-3 space-y-2.5 animate-fade-in"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-black uppercase tracking-wider text-[#1F2328] flex items-center gap-1.5 font-mono">
+              <History className="w-3.5 h-3.5 text-[#B45309]" />
+              {originalDate ? 'Revise Completion Date (Original Preserved)' : 'Set Date of Completion'}
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowDateRevision(false)}
+              className="p-0.5 text-[#4B5563] hover:text-[#1F2328] cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <form onSubmit={handleSaveDateRevision} className="space-y-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {originalDate && (
+                <div>
+                  <label className="block text-[9px] font-bold uppercase text-[#6B7280] mb-0.5">
+                    Original Date (Locked)
+                  </label>
+                  <div className="px-2.5 py-1.5 text-xs font-mono font-bold text-[#4B5563] bg-gray-100 border border-gray-200 rounded-lg">
+                    {originalDate}
+                  </div>
+                </div>
+              )}
+              <div className={originalDate ? '' : 'sm:col-span-2'}>
+                <label className="block text-[9px] font-bold uppercase text-[#1F2328] mb-0.5">
+                  {originalDate ? 'New / Revised Date *' : 'Date of Completion *'}
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={revDateInput}
+                  onChange={(e) => setRevDateInput(e.target.value)}
+                  className="w-full px-2.5 py-1.5 text-xs font-mono font-bold bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#FFC20E] text-[#262A2E]"
+                />
+              </div>
+            </div>
+
+            {originalDate && (
+              <input
+                type="text"
+                placeholder="Reason for revision (optional)..."
+                value={revReasonInput}
+                onChange={(e) => setRevReasonInput(e.target.value)}
+                className="w-full px-2.5 py-1.5 text-xs bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#FFC20E] text-[#262A2E]"
+              />
+            )}
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowDateRevision(false)}
+                className="px-2.5 py-1 text-[11px] font-semibold bg-white border border-gray-300 rounded-lg text-[#4B5563] hover:bg-gray-100 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-3 py-1 text-[11px] font-black bg-[#FFC20E] hover:bg-[#E5AE00] text-[#1F2328] rounded-lg cursor-pointer"
+              >
+                Save Date
+              </button>
+            </div>
+          </form>
+
+          {widget.completionDateRevisions && widget.completionDateRevisions.length > 0 && (
+            <div className="pt-2 border-t border-[#FFC20E]/50 space-y-1">
+              <span className="text-[9px] font-bold uppercase tracking-wider text-[#6B7280] font-mono block">
+                Revision History ({widget.completionDateRevisions.length})
+              </span>
+              <div className="space-y-1 max-h-24 overflow-y-auto">
+                {widget.completionDateRevisions
+                  .slice()
+                  .reverse()
+                  .map((rev, idx) => (
+                    <div
+                      key={`${rev.revisedAt}-${rev.date}-${idx}`}
+                      className="text-[10px] font-mono text-[#3A3F45] bg-white/80 border border-gray-200 rounded px-2 py-1 flex flex-wrap items-center justify-between gap-1"
+                    >
+                      <span>
+                        <span className="line-through text-[#6B7280]">{rev.previousDate}</span>
+                        {' → '}
+                        <span className="font-bold text-[#1F2328]">{rev.date}</span>
+                        {rev.reason ? ` (${rev.reason})` : ''}
+                      </span>
+                      <span className="text-[9px] text-[#6B7280]">on {rev.revisedAt}</span>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Info overlay */}
       {showInfo && widget.description && (
@@ -413,6 +618,28 @@ export default function WidgetCard({
                   onChange={(e) => setTempUnit(e.target.value)}
                   placeholder="e.g. % or min"
                   className="w-full px-2.5 py-1.5 text-xs border border-gray-300 bg-white text-[#262A2E] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#FFC20E] font-mono"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[10px] text-[#4B5563] font-bold uppercase tracking-wider mb-0.5">
+                  Original Completion Date (Locked)
+                </label>
+                <div className="w-full px-2.5 py-1.5 text-xs border border-gray-200 bg-gray-100 text-[#4B5563] rounded-lg font-mono font-semibold">
+                  {originalDate || 'Not set yet'}
+                </div>
+              </div>
+              <div>
+                <label className="block text-[10px] text-[#4B5563] font-bold uppercase tracking-wider mb-0.5">
+                  Completion Date (Revise)
+                </label>
+                <input
+                  type="date"
+                  value={tempCompletionDate}
+                  onChange={(e) => setTempCompletionDate(e.target.value)}
+                  className="w-full px-2.5 py-1.5 text-xs border border-gray-300 bg-white text-[#262A2E] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#FFC20E] font-mono font-semibold"
                 />
               </div>
             </div>

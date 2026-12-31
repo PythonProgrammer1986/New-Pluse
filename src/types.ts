@@ -97,6 +97,13 @@ export interface ProjectTrackRecord {
   lastUpdated?: string;
 }
 
+export interface CompletionDateRevision {
+  previousDate: string;
+  date: string;
+  revisedAt: string;
+  reason?: string;
+}
+
 export interface MetricWidget {
   id: string;
   title: string;
@@ -112,6 +119,9 @@ export interface MetricWidget {
   owner?: string; // Name of person who owns the metric
   ownerEmployeeId?: string; // Resource master ID
   description?: string;
+  completionDate?: string; // Active target completion date (YYYY-MM-DD)
+  originalCompletionDate?: string; // Initial completion date — always preserved when revised
+  completionDateRevisions?: CompletionDateRevision[]; // Full revision audit trail
   dataPoints?: DataPoint[]; // for charts/sparklines
   checklist?: ChecklistItem[]; // for checklist types
   milestones?: ProjectMilestone[]; // for capital projects or strategic targets
@@ -138,17 +148,23 @@ export interface Deviation {
   attachments?: Attachment[];
 }
 
+export type RecurrenceFrequency = 'none' | 'daily' | 'weekly' | 'biweekly' | 'monthly' | 'quarterly';
+
 export interface ActionItem {
   id: string;
   pillar: Pillar;
   title: string;
   owner: string;
   dueDate: string;
-  priority: 'low' | 'medium' | 'high';
+  priority: 'low' | 'medium' | 'high' | 'critical';
   status: 'open' | 'in-progress' | 'resolved';
   deviationId?: string; // Linked deviation ID
   notes?: string;
   attachments?: Attachment[];
+  isRepetitive?: boolean;
+  recurrence?: RecurrenceFrequency;
+  lastCompletedDate?: string;
+  completedCount?: number;
 }
 
 export interface TeamConfig {

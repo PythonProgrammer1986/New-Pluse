@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAppState } from './useAppState';
 import { Pillar, PulseLevel, MetricWidget } from './types';
 import SafetyCrossCalendar from './components/SafetyCrossCalendar';
@@ -38,7 +38,10 @@ import {
   Play,
   MessageSquare,
   Search,
-  X
+  X,
+  Repeat,
+  RotateCw,
+  Flag
 } from 'lucide-react';
 
 const TAB_META: Record<
@@ -70,6 +73,7 @@ export default function App() {
     deleteDeviation,
     addActionItem,
     updateActionItem,
+    rollRepetitiveActionCycle,
     deleteActionItem,
     exportBackup,
     importBackup,
@@ -107,13 +111,16 @@ export default function App() {
     deletePointAttachment,
     addActionItemAttachment,
     deleteActionItemAttachment,
-    loadLinkedOperationsFile
+    loadLinkedOperationsFile,
+    transferNotice,
+    clearTransferNotice
   } = useAppState();
 
   const [activeLevel, setActiveLevel] = useState<PulseLevel>('daily');
   const [activeTab, setActiveTab] = useState<
     'board' | 'actions' | 'backup' | 'hours' | 'master' | 'matrix'
   >('board');
+  const [actionsInitialView, setActionsInitialView] = useState<'table' | 'kanban' | 'priority'>('table');
   const [selectedPillarFilter, setSelectedPillarFilter] = useState<string>('all');
 
   const [showHuddleRunner, setShowHuddleRunner] = useState<boolean>(false);
@@ -121,6 +128,14 @@ export default function App() {
   const [showHuddleScribe, setShowHuddleScribe] = useState<boolean>(false);
   const [boardSearchQuery, setBoardSearchQuery] = useState<string>('');
   const [backupToast, setBackupToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!transferNotice) return;
+    setBackupToast(transferNotice);
+    clearTransferNotice();
+    const timer = setTimeout(() => setBackupToast(null), 5000);
+    return () => clearTimeout(timer);
+  }, [transferNotice, clearTransferNotice]);
 
   // Custom widget creation form state
   const [showAddWidget, setShowAddWidget] = useState(false);
@@ -134,6 +149,7 @@ export default function App() {
   const [newWActual, setNewWActual] = useState('');
   const [newWDesc, setNewWDesc] = useState('');
   const [newWOwner, setNewWOwner] = useState('');
+  const [newWCompletionDate, setNewWCompletionDate] = useState('');
   const [newWWarningThreshold, setNewWWarningThreshold] = useState<string>('110');
   const [newWLinkedId, setNewWLinkedId] = useState<string>('');
 
@@ -380,6 +396,9 @@ export default function App() {
       type: newWType,
       unit: newWUnit || undefined,
       owner: newWOwner || undefined,
+      completionDate: newWCompletionDate || todayStr,
+      originalCompletionDate: newWCompletionDate || todayStr,
+      completionDateRevisions: [],
       target: targetVal,
       actual: actualVal,
       value: numericValue,
@@ -393,6 +412,7 @@ export default function App() {
 
     setNewWTitle('');
     setNewWOwner('');
+    setNewWCompletionDate('');
     setNewWUnit('');
     setNewWTarget('');
     setNewWActual('');
@@ -1058,7 +1078,23 @@ export default function App() {
                 </select>
               </div>
 
-              <div className="sm:col-span-2">
+              <div className="sm:col-span-1">
+                <label className="block text-[10px] text-[#4B5563] font-bold uppercase tracking-wider mb-1">
+                  Date of Completion *
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={newWCompletionDate}
+                  onChange={(e) => setNewWCompletionDate(e.target.value)}
+                  className="w-full text-xs px-2.5 py-2 border border-gray-200 bg-[#F7F8F9] text-[#262A2E] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#FFC20E] focus:bg-white font-mono font-semibold"
+                />
+                <span className="block text-[9px] text-[#6B7280] mt-0.5">
+                  Original date is locked; future revisions keep old value.
+                </span>
+              </div>
+
+              <div className="sm:col-span-1">
                 <label className="block text-[10px] text-[#4B5563] font-bold uppercase tracking-wider mb-1">
                   KPI Description
                 </label>
@@ -1117,16 +1153,22 @@ export default function App() {
                           onDayClick={updateSafetyCross}
                           onUpdateNote={updateSafetyNote}
                           daysSinceLastLTI={
-                            currentWidgets.find((w) => w.id === 'd-safety-lti')?.value || 0
+                            currentWidgets.find((w) => w.id === 'd-safety-lti')?.value ??
+                            Object.values(currentSafetyCross).filter((s) => s === 'green').length
                           }
                           onResetLTI={() => {
-                            updateWidgetValue('d-safety-lti', { value: 0 });
+                            if (currentWidgets.some((w) => w.id === 'd-safety-lti')) {
+                              updateWidgetValue('d-safety-lti', { value: 0 });
+                            }
                             updateSafetyCross(new Date().getDate(), 'red');
                           }}
                           onIncrementLTI={() => {
-                            const currentVal =
-                              currentWidgets.find((w) => w.id === 'd-safety-lti')?.value || 0;
-                            updateWidgetValue('d-safety-lti', { value: currentVal + 1 });
+                            const ltiWidget = currentWidgets.find((w) => w.id === 'd-safety-lti');
+                            if (ltiWidget) {
+                              updateWidgetValue('d-safety-lti', { value: (ltiWidget.value || 0) + 1 });
+                            } else {
+                              updateSafetyCross(new Date().getDate(), 'green');
+                            }
                           }}
                         />
                       )}
@@ -1170,16 +1212,22 @@ export default function App() {
                         onDayClick={updateSafetyCross}
                         onUpdateNote={updateSafetyNote}
                         daysSinceLastLTI={
-                          currentWidgets.find((w) => w.id === 'd-safety-lti')?.value || 0
+                          currentWidgets.find((w) => w.id === 'd-safety-lti')?.value ??
+                          Object.values(currentSafetyCross).filter((s) => s === 'green').length
                         }
                         onResetLTI={() => {
-                          updateWidgetValue('d-safety-lti', { value: 0 });
+                          if (currentWidgets.some((w) => w.id === 'd-safety-lti')) {
+                            updateWidgetValue('d-safety-lti', { value: 0 });
+                          }
                           updateSafetyCross(new Date().getDate(), 'red');
                         }}
                         onIncrementLTI={() => {
-                          const currentVal =
-                            currentWidgets.find((w) => w.id === 'd-safety-lti')?.value || 0;
-                          updateWidgetValue('d-safety-lti', { value: currentVal + 1 });
+                          const ltiWidget = currentWidgets.find((w) => w.id === 'd-safety-lti');
+                          if (ltiWidget) {
+                            updateWidgetValue('d-safety-lti', { value: (ltiWidget.value || 0) + 1 });
+                          } else {
+                            updateSafetyCross(new Date().getDate(), 'green');
+                          }
                         }}
                       />
 
@@ -1243,6 +1291,246 @@ export default function App() {
                     </div>
                   </div>
                 )}
+
+                {/* Daily Priority & Repetitive Tasks Strip */}
+                {(() => {
+                  const priorityRank: Record<string, number> = {
+                    critical: 0,
+                    high: 1,
+                    medium: 2,
+                    low: 3
+                  };
+                  const recurrenceLabels: Record<string, string> = {
+                    daily: 'Daily',
+                    weekly: 'Weekly',
+                    biweekly: 'Bi-Weekly',
+                    monthly: 'Monthly',
+                    quarterly: 'Quarterly'
+                  };
+                  const openActions = currentActionItems
+                    .filter((a) => a.status !== 'resolved')
+                    .slice()
+                    .sort((a, b) => {
+                      const pDiff = (priorityRank[a.priority] ?? 3) - (priorityRank[b.priority] ?? 3);
+                      if (pDiff !== 0) return pDiff;
+                      return (a.dueDate || '9999-12-31').localeCompare(b.dueDate || '9999-12-31');
+                    });
+                  const repetitiveOpen = openActions.filter(
+                    (a) => a.isRepetitive || (a.recurrence && a.recurrence !== 'none')
+                  );
+                  const priorityFocus = openActions.slice(0, 4);
+
+                  const getPrioClass = (prio: string) => {
+                    if (prio === 'critical') return 'bg-rose-600 text-white';
+                    if (prio === 'high') return 'bg-[#FFC20E] text-[#1F2328]';
+                    if (prio === 'medium') return 'bg-[#3A3F45] text-white';
+                    return 'bg-[#F3F4F6] text-[#4B5563] border border-gray-300';
+                  };
+
+                  return (
+                    <section className="bg-white border border-gray-200 rounded-2xl p-5 shadow-xs space-y-4">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gray-200 pb-3">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-8 h-8 rounded-lg bg-[#FFC20E] text-[#1F2328] flex items-center justify-center shrink-0">
+                            <Repeat className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <h3 className="text-xs font-black uppercase tracking-wider text-[#262A2E] flex items-center gap-2">
+                              <span>Priority Queue & Repetitive Tasks</span>
+                              <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-[#F7F8F9] border border-gray-200 text-[#4B5563]">
+                                {repetitiveOpen.length} Repetitive Open
+                              </span>
+                            </h3>
+                            <p className="text-[11px] text-[#6B7280]">
+                              Highest-priority countermeasures and recurring shift routines for today&apos;s stand-up.
+                            </p>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActionsInitialView('priority');
+                            setActiveTab('actions');
+                          }}
+                          className="px-3.5 py-2 bg-[#262A2E] hover:bg-[#3A3F45] text-white hover:text-[#FFC20E] text-xs font-bold rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
+                        >
+                          <Flag className="w-3.5 h-3.5 text-[#FFC20E]" />
+                          <span>Open Priority &amp; Repetitive Board</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                        {/* Left: Prioritization Queue */}
+                        <div className="bg-[#F7F8F9] border border-gray-200 rounded-xl p-3.5 space-y-2.5">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[10px] font-black uppercase tracking-wider text-[#262A2E] flex items-center gap-1.5 font-mono">
+                              <Flag className="w-3.5 h-3.5 text-[#E5AE00]" />
+                              Top Prioritized Actions
+                            </span>
+                            <span className="text-[10px] font-mono text-[#6B7280]">
+                              {openActions.length} Open Total
+                            </span>
+                          </div>
+
+                          {priorityFocus.length === 0 ? (
+                            <p className="text-xs text-[#6B7280] py-4 text-center">
+                              All countermeasures resolved.
+                            </p>
+                          ) : (
+                            <div className="space-y-2">
+                              {priorityFocus.map((task) => {
+                                const isRep = Boolean(
+                                  task.isRepetitive || (task.recurrence && task.recurrence !== 'none')
+                                );
+                                const freq =
+                                  task.recurrence && task.recurrence !== 'none'
+                                    ? task.recurrence
+                                    : 'weekly';
+                                return (
+                                  <div
+                                    key={task.id}
+                                    className="bg-white border border-gray-200 rounded-lg p-2.5 flex items-center justify-between gap-2.5"
+                                  >
+                                    <div className="min-w-0 flex-1">
+                                      <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                                        <span
+                                          className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider font-mono ${getPrioClass(
+                                            task.priority
+                                          )}`}
+                                        >
+                                          {task.priority}
+                                        </span>
+                                        <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-[#F7F8F9] border border-gray-200 text-[#4B5563]">
+                                          {task.pillar}
+                                        </span>
+                                        {isRep && (
+                                          <span className="inline-flex items-center gap-1 text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#FFFBEB] border border-[#FFC20E] text-[#1F2328]">
+                                            <Repeat className="w-2.5 h-2.5 text-[#B45309]" />
+                                            <span>{recurrenceLabels[freq] || 'Weekly'}</span>
+                                          </span>
+                                        )}
+                                      </div>
+                                      <p className="text-xs font-bold text-[#262A2E] truncate">
+                                        {task.title}
+                                      </p>
+                                      <p className="text-[10px] text-[#6B7280] font-mono mt-0.5">
+                                        {task.owner || 'Unassigned'} · Due {task.dueDate}
+                                      </p>
+                                    </div>
+
+                                    {isRep ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          rollRepetitiveActionCycle(task.id);
+                                          setBackupToast(`Completed cycle & scheduled next run for "${task.title}"`);
+                                          setTimeout(() => setBackupToast(null), 3000);
+                                        }}
+                                        className="px-2.5 py-1.5 bg-[#FFC20E] hover:bg-[#E5AE00] text-[#1F2328] rounded-lg text-[10px] font-black uppercase tracking-wider flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
+                                        title="Complete current cycle and roll due date forward"
+                                      >
+                                        <RotateCw className="w-3 h-3" />
+                                        <span>Next Cycle</span>
+                                      </button>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          updateActionItem(task.id, { status: 'resolved' });
+                                          setBackupToast(`Marked "${task.title}" as resolved`);
+                                          setTimeout(() => setBackupToast(null), 3000);
+                                        }}
+                                        className="px-2.5 py-1.5 bg-[#262A2E] hover:bg-[#3A3F45] text-white rounded-lg text-[10px] font-bold uppercase tracking-wider shrink-0 cursor-pointer transition-colors"
+                                      >
+                                        Resolve
+                                      </button>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Right: Repetitive Tasks Cadence Schedule */}
+                        <div className="bg-[#F7F8F9] border border-gray-200 rounded-xl p-3.5 space-y-2.5">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[10px] font-black uppercase tracking-wider text-[#262A2E] flex items-center gap-1.5 font-mono">
+                              <Repeat className="w-3.5 h-3.5 text-[#E5AE00]" />
+                              Repetitive Tasks Schedule
+                            </span>
+                            <span className="text-[10px] font-mono text-[#6B7280]">
+                              Auto-rolls next due date
+                            </span>
+                          </div>
+
+                          {repetitiveOpen.length === 0 ? (
+                            <p className="text-xs text-[#6B7280] py-4 text-center">
+                              No open repetitive tasks scheduled. Add recurring routines in the Action Plan.
+                            </p>
+                          ) : (
+                            <div className="space-y-2">
+                              {repetitiveOpen.slice(0, 4).map((task) => {
+                                const freq =
+                                  task.recurrence && task.recurrence !== 'none'
+                                    ? task.recurrence
+                                    : 'weekly';
+                                return (
+                                  <div
+                                    key={task.id}
+                                    className="bg-white border border-gray-200 rounded-lg p-2.5 flex items-center justify-between gap-2.5"
+                                  >
+                                    <div className="min-w-0 flex-1">
+                                      <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                                        <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-[#FFC20E] text-[#1F2328]">
+                                          <Repeat className="w-2.5 h-2.5" />
+                                          <span>{recurrenceLabels[freq] || 'Weekly'}</span>
+                                        </span>
+                                        <span
+                                          className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider font-mono ${getPrioClass(
+                                            task.priority
+                                          )}`}
+                                        >
+                                          {task.priority}
+                                        </span>
+                                        {typeof task.completedCount === 'number' && task.completedCount > 0 && (
+                                          <span className="text-[9px] font-mono text-[#6B7280] bg-[#F7F8F9] px-1.5 py-0.5 rounded border border-gray-200">
+                                            {task.completedCount}× done
+                                          </span>
+                                        )}
+                                      </div>
+                                      <p className="text-xs font-bold text-[#262A2E] truncate">
+                                        {task.title}
+                                      </p>
+                                      <p className="text-[10px] text-[#6B7280] font-mono mt-0.5">
+                                        {task.owner || 'Unassigned'} · Next due {task.dueDate}
+                                      </p>
+                                    </div>
+
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        rollRepetitiveActionCycle(task.id);
+                                        setBackupToast(`Completed cycle & rolled next due date for "${task.title}"`);
+                                        setTimeout(() => setBackupToast(null), 3000);
+                                      }}
+                                      className="px-2.5 py-1.5 bg-[#FFC20E] hover:bg-[#E5AE00] text-[#1F2328] rounded-lg text-[10px] font-black uppercase tracking-wider flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
+                                    >
+                                      <RotateCw className="w-3 h-3" />
+                                      <span>Complete &amp; Next</span>
+                                    </button>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </section>
+                  );
+                })()}
               </div>
             )}
 
@@ -1307,11 +1595,13 @@ export default function App() {
           <ActionPlanTable
             actionItems={currentActionItems}
             onUpdateActionItem={updateActionItem}
+            onRollRepetitiveAction={rollRepetitiveActionCycle}
             onDeleteActionItem={deleteActionItem}
             onAddActionItem={addActionItem}
             userRole={state.currentUserRole}
             onAddAttachment={addActionItemAttachment}
             onDeleteAttachment={deleteActionItemAttachment}
+            initialViewMode={actionsInitialView}
           />
         )}
 

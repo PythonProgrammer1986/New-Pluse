@@ -65,30 +65,40 @@ export default function BackupPanel({
             <FileText className="w-5 h-5 text-[#262A2E] shrink-0 mt-0.5" />
             <div>
               <span className="text-xs font-bold text-[#262A2E] block">
-                Linked Operations Dataset Ready
+                Converted Operations Dataset Ready (v5.7.3 → Pulse Board)
               </span>
               <span className="text-[11px] text-gray-600 block mt-0.5 leading-relaxed">
-                Contains live projects (SmartROC T45, ST1030, RC 30, Boomer M2D), production tasks, employee rosters &amp; hour bookings.
+                Includes only data from the updated JSON: 13 projects, 12 team members, 43 tasks + 58 SSQDCC + 19 follow-ups, 7 KPIs, 1 OKR, 336 hour bookings, 205 safety logs, agenda, ideas &amp; stand-up notes.
               </span>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={async () => {
-              const ok = await onLoadLinkedOperations();
-              if (ok) {
-                setImportStatus('success');
-                setStatusMessage('Linked Operations Dataset loaded into workspace.');
-                setTimeout(() => setImportStatus('idle'), 4000);
-              } else {
-                setImportStatus('error');
-                setStatusMessage('Could not load linked operational dataset.');
-              }
-            }}
-            className="px-4 py-2 bg-[#FFC20E] hover:bg-[#E5AE00] text-[#1F2328] font-bold text-xs rounded-lg shadow-xs shrink-0 cursor-pointer transition-colors"
-          >
-            Load Operations Data
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <a
+              href="/converted_daily_pulse_new_format.json"
+              download="converted_daily_pulse_board_2026-12-21.json"
+              className="px-3.5 py-2 bg-white hover:bg-[#F7F8F9] text-[#262A2E] border border-gray-300 font-bold text-xs rounded-lg shadow-xs cursor-pointer transition-colors flex items-center gap-1.5"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Converted JSON</span>
+            </a>
+            <button
+              type="button"
+              onClick={async () => {
+                const ok = await onLoadLinkedOperations();
+                if (ok) {
+                  setImportStatus('success');
+                  setStatusMessage('Converted Operations Dataset loaded into workspace.');
+                  setTimeout(() => setImportStatus('idle'), 4000);
+                } else {
+                  setImportStatus('error');
+                  setStatusMessage('Could not load converted operational dataset.');
+                }
+              }}
+              className="px-4 py-2 bg-[#FFC20E] hover:bg-[#E5AE00] text-[#1F2328] font-bold text-xs rounded-lg shadow-xs cursor-pointer transition-colors"
+            >
+              Load Operations Data
+            </button>
+          </div>
         </div>
       )}
 

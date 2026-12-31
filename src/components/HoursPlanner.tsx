@@ -197,11 +197,24 @@ export default function HoursPlanner({
                   className="w-full text-xs px-3 py-2 border border-gray-300 bg-white text-[#262A2E] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#FFC20E] cursor-pointer"
                 >
                   <option value="">-- Custom task title --</option>
-                  {actionItems.filter(a => a.status !== 'resolved').map(action => (
-                    <option key={action.id} value={action.id}>
-                      [{action.pillar}] {action.title.substring(0, 45)}
-                    </option>
-                  ))}
+                  {actionItems
+                    .filter((a) => a.status !== 'resolved')
+                    .slice()
+                    .sort((a, b) => {
+                      const rank: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
+                      return (rank[a.priority] ?? 3) - (rank[b.priority] ?? 3);
+                    })
+                    .map((action) => {
+                      const repTag =
+                        action.isRepetitive || (action.recurrence && action.recurrence !== 'none')
+                          ? ` [↻ ${(action.recurrence && action.recurrence !== 'none' ? action.recurrence : 'weekly').toUpperCase()}]`
+                          : '';
+                      return (
+                        <option key={action.id} value={action.id}>
+                          [{action.priority.toUpperCase()}] [{action.pillar}]{repTag} {action.title.substring(0, 42)}
+                        </option>
+                      );
+                    })}
                 </select>
               </div>
 
