@@ -1,17 +1,37 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { 
   AppState, MetricWidget, Deviation, ActionItem, Pillar, PulseLevel, 
   ProjectTrackRecord, MatrixPoint, MatrixSubPoint, MatrixItemStatus,
-  Attachment, StickyNote
+  Attachment, StickyNote, SyncConflict
 } from './types';
 import { INITIAL_STATE, INITIAL_PROJECT_MATRICES, INITIAL_STICKY_NOTES } from './seedData';
 import { convertOperationalDataToAppState } from './linkOperationalDataset';
+import {
+  isFileSystemAccessSupported,
+  stampChangedState,
+  mergeAppStates,
+  resolveConflictChoice,
+  parseIncomingBoardJson,
+  buildExportPayload
+} from './utils/jsonSyncMerge';
+import type { SyncActionResult } from './components/JsonSyncModal';
 
 const LOCAL_STORAGE_KEY = 'daily_pulse_huddleboards_state_v1';
 const TRANSFERRED_DATASET_KEY = 'daily_pulse_transferred_dataset_version';
-const CURRENT_DATASET_VERSION = '448336d1_v2';
+const EDITOR_NAME_KEY = 'daily_pulse_editor_name';
+const UNSYNCED_CHANGES_KEY = 'daily_pulse_unsynced_changes';
+const SYNC_CHANNEL_NAME = 'epiroc_pulse_sync_channel';
+const CURRENT_DATASET_VERSION = '9cd5f8bf_v1';
 
 const generateId = (prefix: string) => `${prefix}-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+
+interface MinimalFileHandle {
+  name: string;
+  getFile: () => Promise<File>;
+  createWritable: () => Promise<{ write: (data: string) => Promise<void>; close: () => Promise<void> }>;
+  queryPermission?: (opts: { mode: 'read' | 'readwrite' }) => Promise<'granted' | 'denied' | 'prompt'>;
+  requestPermission?: (opts: { mode: 'read' | 'readwrite' }) => Promise<'granted' | 'denied' | 'prompt'>;
+}
 
 /**
  * Returns today's local date in YYYY-MM-DD format.
@@ -62,7 +82,7 @@ export function computeMetricState(
 }
 
 export function useAppState() {
-  const [state, setState] = useState<AppState>(() => {
+  const [state, setRawState] = useState<AppState>(() => {
     try {
       const saved = localStorage.getItem(LOCAL_STORAGE_KEY);
       if (saved) {
@@ -133,19 +153,170 @@ export function useAppState() {
     return INITIAL_STATE;
   });
 
-  // Save to local storage whenever state changes
+  const [syncEditorName, setSyncEditorNameState] = useState<string>(() => {
+    try {
+      return localStorage.getItem(EDITOR_NAME_KEY) || 'Team Lead';
+    } catch {
+      return 'Team Lead';
+    }
+  });
+  const [unsyncedChanges, setUnsyncedChanges] = useState<number>(() => {
+    try {
+      const n = parseInt(localStorage.getItem(UNSYNCED_CHANGES_KEY) || '0', 10);
+      return Number.isNaN(n) ? 0 : n;
+    } catch {
+      return 0;
+    }
+  });
+  const [linkedFileName, setLinkedFileName] = useState<string | null>(null);
+  const [isSyncing, setIsSyncing] = useState<boolean>(false);
+  const [pendingConflicts, setPendingConflicts] = useState<SyncConflict[]>([]);
+  const [transferNotice, setTransferNotice] = useState<string | null>(null);
+
+  const supportsFileSync = isFileSystemAccessSupported();
+  const fileHandleRef = useRef<MinimalFileHandle | null>(null);
+  const authorRef = useRef<string>(syncEditorName);
+  const pendingLocalChangeRef = useRef<boolean>(false);
+  const skipStorageWriteRef = useRef<boolean>(false);
+  const tabIdRef = useRef<string>(generateId('tab'));
+  const channelRef = useRef<BroadcastChannel | null>(null);
+  const stateRef = useRef<AppState>(state);
+  stateRef.current = state;
+
   useEffect(() => {
+    authorRef.current = syncEditorName;
+    try {
+      localStorage.setItem(EDITOR_NAME_KEY, syncEditorName);
+    } catch {
+      // ignore storage errors
+    }
+  }, [syncEditorName]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(UNSYNCED_CHANGES_KEY, String(unsyncedChanges));
+    } catch {
+      // ignore storage errors
+    }
+  }, [unsyncedChanges]);
+
+  const setSyncEditorName = useCallback((name: string) => {
+    setSyncEditorNameState(name);
+  }, []);
+
+  // Centralized stamped updater: every mutation automatically tracks per-item updatedAt,
+  // deletion tombstones, and revision numbers so multi-user JSON merges stay conflict-safe.
+  const setState = useCallback((updater: React.SetStateAction<AppState>) => {
+    setRawState((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      const { state: stamped, didChange } = stampChangedState(prev, next, authorRef.current);
+      if (didChange) {
+        pendingLocalChangeRef.current = true;
+      }
+      return stamped;
+    });
+  }, []);
+
+  // Persist to localStorage & notify other open tabs when local edits occur
+  useEffect(() => {
+    if (skipStorageWriteRef.current) {
+      skipStorageWriteRef.current = false;
+      return;
+    }
     try {
       localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
     } catch (e) {
       console.error('Failed to save state to localStorage', e);
     }
+    if (pendingLocalChangeRef.current) {
+      pendingLocalChangeRef.current = false;
+      setUnsyncedChanges((c) => c + 1);
+      try {
+        channelRef.current?.postMessage({
+          type: 'STATE_UPDATED',
+          rev: state.syncMeta?.rev || 0,
+          tabId: tabIdRef.current
+        });
+      } catch {
+        // ignore broadcast errors
+      }
+    }
   }, [state]);
 
-  // Perform a safe one-time transfer of the newly converted attached dataset (448336d1)
-  // so the updated Pulse Board immediately displays the transferred data without overwriting future edits.
-  const [transferNotice, setTransferNotice] = useState<string | null>(null);
+  // Smart-merge updates made in another open browser tab so tabs never silently overwrite each other
+  const mergeFromLocalStorageIfNewer = useCallback((): { added: number; updated: number; deleted: number; conflictCount: number } => {
+    try {
+      const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+      if (!raw) return { added: 0, updated: 0, deleted: 0, conflictCount: 0 };
+      const parsed = JSON.parse(raw) as AppState;
+      if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.widgets)) {
+        return { added: 0, updated: 0, deleted: 0, conflictCount: 0 };
+      }
+      const current = stateRef.current;
+      const remoteRev = parsed.syncMeta?.rev || 0;
+      const localRev = current.syncMeta?.rev || 0;
+      if (remoteRev <= localRev) {
+        return { added: 0, updated: 0, deleted: 0, conflictCount: 0 };
+      }
+      const { mergedState, summary } = mergeAppStates(current, parsed, authorRef.current);
+      if (summary.added > 0 || summary.updated > 0 || summary.deleted > 0 || summary.conflicts.length > 0) {
+        skipStorageWriteRef.current = true;
+        setRawState(mergedState);
+        if (summary.conflicts.length > 0) {
+          setPendingConflicts((prev) => {
+            const seen = new Set(prev.map((c) => c.id));
+            return [...prev, ...summary.conflicts.filter((c) => !seen.has(c.id))];
+          });
+          setTransferNotice(`Sync found ${summary.conflicts.length} conflict(s) with another tab. Open Sync to resolve.`);
+        } else {
+          setTransferNotice(`Synced ${summary.added + summary.updated} change(s) from another open tab.`);
+        }
+      }
+      return {
+        added: summary.added,
+        updated: summary.updated,
+        deleted: summary.deleted,
+        conflictCount: summary.conflicts.length
+      };
+    } catch (e) {
+      console.error('Cross-tab merge failed:', e);
+      return { added: 0, updated: 0, deleted: 0, conflictCount: 0 };
+    }
+  }, []);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if ('BroadcastChannel' in window) {
+      try {
+        const ch = new BroadcastChannel(SYNC_CHANNEL_NAME);
+        channelRef.current = ch;
+        ch.onmessage = (event) => {
+          if (event.data?.type === 'STATE_UPDATED' && event.data?.tabId !== tabIdRef.current) {
+            mergeFromLocalStorageIfNewer();
+          }
+        };
+      } catch {
+        // ignore BroadcastChannel restrictions
+      }
+    }
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === LOCAL_STORAGE_KEY && e.newValue) {
+        mergeFromLocalStorageIfNewer();
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      try {
+        channelRef.current?.close();
+      } catch {
+        // ignore
+      }
+    };
+  }, [mergeFromLocalStorageIfNewer]);
+
+  // Perform a safe one-time transfer of the newly converted attached dataset (9cd5f8bf)
+  // so the updated Pulse Board clears previous data and immediately displays the transferred data without overwriting future edits.
   useEffect(() => {
     try {
       if (localStorage.getItem(TRANSFERRED_DATASET_KEY) === CURRENT_DATASET_VERSION) {
@@ -162,9 +333,19 @@ export function useAppState() {
         if (!res.ok) return;
         const converted = await res.json();
         if (!cancelled && converted && Array.isArray(converted.widgets) && Array.isArray(converted.projectMatrices)) {
-          setState(converted);
+          const nowIso = new Date().toISOString();
+          setRawState({
+            ...converted,
+            syncMeta: {
+              rev: 1,
+              updatedAt: nowIso,
+              updatedBy: authorRef.current,
+              lastSyncedAt: nowIso
+            }
+          });
+          setUnsyncedChanges(0);
           localStorage.setItem(TRANSFERRED_DATASET_KEY, CURRENT_DATASET_VERSION);
-          setTransferNotice('Cleaned & transferred latest JSON (13 projects, 12 team members, 120 actions, 21 widgets, 336 bookings).');
+          setTransferNotice('Cleared previous board data & loaded latest JSON (13 projects, 12 team members, 120 actions, 21 widgets, 336 bookings, 208 safety logs).');
         }
       } catch (e) {
         console.error('Failed to auto-transfer converted dataset:', e);
@@ -578,48 +759,282 @@ export function useAppState() {
   };
 
   const exportBackup = () => {
-    const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(state, null, 2));
+    const payload = buildExportPayload(stateRef.current, authorRef.current);
+    const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(payload, null, 2));
     const downloadAnchor = document.createElement('a');
     downloadAnchor.setAttribute('href', dataStr);
-    
     const formattedDate = new Date().toISOString().split('T')[0];
     downloadAnchor.setAttribute('download', `daily_pulse_huddleboards_backup_${formattedDate}.json`);
     document.body.appendChild(downloadAnchor);
     downloadAnchor.click();
     downloadAnchor.remove();
+
+    setRawState(payload);
+    setUnsyncedChanges(0);
   };
 
+  const mergeJsonBackup = useCallback((jsonString: string): SyncActionResult => {
+    const current = stateRef.current;
+    const incoming = parseIncomingBoardJson(jsonString, current);
+    if (!incoming) {
+      return { ok: false, message: 'Invalid JSON file. Please select a valid Huddleboard JSON backup.' };
+    }
+    const { mergedState, summary } = mergeAppStates(current, incoming, authorRef.current);
+    setRawState(mergedState);
+    if (summary.conflicts.length > 0) {
+      setPendingConflicts((prev) => {
+        const seen = new Set(prev.map((c) => c.id));
+        return [...prev, ...summary.conflicts.filter((c) => !seen.has(c.id))];
+      });
+    } else {
+      setUnsyncedChanges(0);
+    }
+    const parts = [
+      summary.added > 0 ? `${summary.added} added` : '',
+      summary.updated > 0 ? `${summary.updated} updated` : '',
+      summary.deleted > 0 ? `${summary.deleted} removed` : ''
+    ].filter(Boolean);
+    const summaryText = parts.length > 0 ? parts.join(', ') : 'no differences found';
+    return {
+      ok: true,
+      added: summary.added,
+      updated: summary.updated,
+      deleted: summary.deleted,
+      conflictCount: summary.conflicts.length,
+      message:
+        summary.conflicts.length > 0
+          ? `Merged JSON (${summaryText}), with ${summary.conflicts.length} simultaneous edit conflict(s) ready to review below.`
+          : `Smart merge complete (${summaryText}). All edits from both versions preserved.`
+    };
+  }, []);
+
+  const replaceJsonBackup = useCallback((jsonString: string): boolean => {
+    const incoming = parseIncomingBoardJson(jsonString, stateRef.current);
+    if (!incoming) return false;
+    const nowIso = new Date().toISOString();
+    setRawState({
+      ...incoming,
+      syncMeta: {
+        rev: (incoming.syncMeta?.rev || 0) + 1,
+        updatedAt: nowIso,
+        updatedBy: authorRef.current,
+        lastSyncedAt: nowIso
+      }
+    });
+    setPendingConflicts([]);
+    setUnsyncedChanges(0);
+    return true;
+  }, []);
+
+  // Safe default: smart-merge on import so teammates never accidentally wipe each other's changes
   const importBackup = (jsonString: string): boolean => {
+    return mergeJsonBackup(jsonString).ok;
+  };
+
+  const resolveSyncConflict = useCallback((conflictId: string, choice: 'local' | 'incoming') => {
+    setPendingConflicts((prev) => {
+      const target = prev.find((c) => c.id === conflictId);
+      if (!target) return prev;
+      setRawState((curr) => resolveConflictChoice(curr, target, choice, authorRef.current));
+      return prev.filter((c) => c.id !== conflictId);
+    });
+  }, []);
+
+  const resolveAllSyncConflicts = useCallback((choice: 'local' | 'incoming') => {
+    setPendingConflicts((prev) => {
+      if (prev.length === 0) return prev;
+      setRawState((curr) =>
+        prev.reduce(
+          (acc, conflict) => resolveConflictChoice(acc, conflict, choice, authorRef.current),
+          curr
+        )
+      );
+      return [];
+    });
+  }, []);
+
+  const syncWithHandle = useCallback(async (handle: MinimalFileHandle): Promise<SyncActionResult> => {
+    setIsSyncing(true);
     try {
-      const parsed = JSON.parse(jsonString);
-      if (parsed && typeof parsed === 'object') {
-        if ('widgets' in parsed && 'deviations' in parsed) {
-          setState(parsed);
-          return true;
-        } else if ('tasks' in parsed || 'projects' in parsed || 'version' in parsed) {
-          setState((prev) => convertOperationalDataToAppState(parsed, prev));
-          return true;
+      // Ensure permission when re-syncing
+      if (handle.queryPermission && handle.requestPermission) {
+        let perm = await handle.queryPermission({ mode: 'readwrite' });
+        if (perm !== 'granted') {
+          perm = await handle.requestPermission({ mode: 'readwrite' });
+        }
+        if (perm !== 'granted') {
+          return { ok: false, message: 'Write permission to the linked JSON file was denied.' };
         }
       }
-    } catch (e) {
-      console.error('Error parsing backup JSON file', e);
+
+      // 1. Pull latest from other open tabs first
+      mergeFromLocalStorageIfNewer();
+
+      // 2. Read the latest shared JSON file from disk
+      const file = await handle.getFile();
+      const text = await file.text();
+      let current = stateRef.current;
+      let merged = current;
+      let added = 0;
+      let updated = 0;
+      let deleted = 0;
+      let conflictCount = 0;
+
+      if (text.trim()) {
+        const incoming = parseIncomingBoardJson(text, current);
+        if (!incoming) {
+          return { ok: false, message: `Linked file "${handle.name}" does not contain valid Huddleboard JSON.` };
+        }
+        const res = mergeAppStates(current, incoming, authorRef.current);
+        merged = res.mergedState;
+        added = res.summary.added;
+        updated = res.summary.updated;
+        deleted = res.summary.deleted;
+        conflictCount = res.summary.conflicts.length;
+
+        setRawState(merged);
+        if (conflictCount > 0) {
+          setPendingConflicts((prev) => {
+            const seen = new Set(prev.map((c) => c.id));
+            return [...prev, ...res.summary.conflicts.filter((c) => !seen.has(c.id))];
+          });
+        }
+      }
+
+      // 3. Only write back automatically when no unresolved conflicts exist
+      if (conflictCount === 0) {
+        const payload = buildExportPayload(merged, authorRef.current);
+        const writable = await handle.createWritable();
+        await writable.write(JSON.stringify(payload, null, 2));
+        await writable.close();
+        setRawState(payload);
+        setUnsyncedChanges(0);
+      }
+
+      const details = [
+        added > 0 ? `${added} added` : '',
+        updated > 0 ? `${updated} updated` : '',
+        deleted > 0 ? `${deleted} removed` : ''
+      ].filter(Boolean);
+
+      return {
+        ok: true,
+        added,
+        updated,
+        deleted,
+        conflictCount,
+        message:
+          conflictCount > 0
+            ? `Pulled "${handle.name}" with ${conflictCount} conflict(s). Resolve them before saving back.`
+            : `Synced with "${handle.name}" (${details.length ? details.join(', ') : 'up to date & saved'}).`
+      };
+    } catch (e: unknown) {
+      const errMsg = e instanceof Error ? e.message : String(e);
+      return { ok: false, message: `Sync failed: ${errMsg}` };
+    } finally {
+      setIsSyncing(false);
     }
-    return false;
-  };
+  }, [mergeFromLocalStorageIfNewer]);
+
+  const linkSharedJsonFile = useCallback(async (): Promise<SyncActionResult> => {
+    if (!isFileSystemAccessSupported()) {
+      return {
+        ok: false,
+        message: 'Direct file linking is unavailable in this browser/frame. Use Import & Smart Merge JSON + Export instead.'
+      };
+    }
+    try {
+      const picker = (window as unknown as {
+        showOpenFilePicker: (opts?: Record<string, unknown>) => Promise<MinimalFileHandle[]>;
+      }).showOpenFilePicker;
+      const handles = await picker({
+        multiple: false,
+        types: [
+          {
+            description: 'Huddleboard JSON Backup',
+            accept: { 'application/json': ['.json'] }
+          }
+        ]
+      });
+      const handle = handles?.[0];
+      if (!handle) return { ok: false, message: 'No file selected.' };
+      fileHandleRef.current = handle;
+      setLinkedFileName(handle.name);
+      return await syncWithHandle(handle);
+    } catch (e: unknown) {
+      if (e instanceof Error && e.name === 'AbortError') {
+        return { ok: false, message: 'File selection cancelled.' };
+      }
+      return {
+        ok: false,
+        message: 'Browser blocked direct file access in this window. Use Import & Smart Merge JSON + Export Backup instead.'
+      };
+    }
+  }, [syncWithHandle]);
+
+  const unlinkSharedJsonFile = useCallback(() => {
+    fileHandleRef.current = null;
+    setLinkedFileName(null);
+  }, []);
+
+  const syncNow = useCallback(async (): Promise<SyncActionResult> => {
+    if (fileHandleRef.current) {
+      return await syncWithHandle(fileHandleRef.current);
+    }
+    setIsSyncing(true);
+    try {
+      const tabRes = mergeFromLocalStorageIfNewer();
+      const total = tabRes.added + tabRes.updated + tabRes.deleted;
+      if (tabRes.conflictCount > 0) {
+        return {
+          ok: true,
+          conflictCount: tabRes.conflictCount,
+          message: `Found ${tabRes.conflictCount} conflict(s) across open tabs. Resolve them below.`
+        };
+      }
+      if (total > 0) {
+        return {
+          ok: true,
+          added: tabRes.added,
+          updated: tabRes.updated,
+          deleted: tabRes.deleted,
+          message: `Synced ${total} latest update(s) from other open tabs.`
+        };
+      }
+      return {
+        ok: true,
+        message:
+          unsyncedChanges > 0
+            ? `All open tabs are in sync. You have ${unsyncedChanges} local change(s) ready to save to your shared JSON backup.`
+            : 'Board is up to date across all open tabs. Link or merge a teammate JSON file below.'
+      };
+    } finally {
+      setIsSyncing(false);
+    }
+  }, [mergeFromLocalStorageIfNewer, syncWithHandle, unsyncedChanges]);
 
   const loadLinkedOperationsFile = async (): Promise<boolean> => {
     try {
       let res = await fetch('/converted_daily_pulse_new_format.json');
       if (!res.ok) {
-        res = await fetch('/assets/aistudio/File_to_link_448336d1.json');
+        res = await fetch('/assets/aistudio/File_to_link_9cd5f8bf.json');
       }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const rawData = await res.json();
+      const nowIso = new Date().toISOString();
       if ('widgets' in rawData && 'projectMatrices' in rawData) {
-        setState(rawData);
+        setRawState({
+          ...rawData,
+          syncMeta: { rev: (stateRef.current.syncMeta?.rev || 0) + 1, updatedAt: nowIso, updatedBy: authorRef.current, lastSyncedAt: nowIso }
+        });
       } else {
-        setState((prev) => convertOperationalDataToAppState(rawData, prev));
+        setRawState((prev) => ({
+          ...convertOperationalDataToAppState(rawData, prev),
+          syncMeta: { rev: (prev.syncMeta?.rev || 0) + 1, updatedAt: nowIso, updatedBy: authorRef.current, lastSyncedAt: nowIso }
+        }));
       }
+      setPendingConflicts([]);
+      setUnsyncedChanges(0);
       try {
         localStorage.setItem(TRANSFERRED_DATASET_KEY, CURRENT_DATASET_VERSION);
       } catch {
@@ -1329,6 +1744,20 @@ export function useAppState() {
     deleteActionItem,
     exportBackup,
     importBackup,
+    mergeJsonBackup,
+    replaceJsonBackup,
+    syncNow,
+    linkSharedJsonFile,
+    unlinkSharedJsonFile,
+    resolveSyncConflict,
+    resolveAllSyncConflicts,
+    syncEditorName,
+    setSyncEditorName,
+    unsyncedChanges,
+    linkedFileName,
+    supportsFileSync,
+    isSyncing,
+    pendingConflicts,
     loadLinkedOperationsFile,
     transferNotice,
     clearTransferNotice: () => setTransferNotice(null),

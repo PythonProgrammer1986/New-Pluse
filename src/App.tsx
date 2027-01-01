@@ -19,6 +19,7 @@ import HuddleRunnerModal from './components/HuddleRunnerModal';
 import HuddleStickyNotesPanel from './components/HuddleStickyNotesPanel';
 import HuddleScribeModal from './components/HuddleScribeModal';
 import VoiceInputButton from './components/VoiceInputButton';
+import JsonSyncModal from './components/JsonSyncModal';
 import {
   Shield,
   Leaf,
@@ -41,6 +42,7 @@ import {
   X,
   Repeat,
   RotateCw,
+  RefreshCw,
   Flag
 } from 'lucide-react';
 
@@ -77,6 +79,20 @@ export default function App() {
     deleteActionItem,
     exportBackup,
     importBackup,
+    mergeJsonBackup,
+    replaceJsonBackup,
+    syncNow,
+    linkSharedJsonFile,
+    unlinkSharedJsonFile,
+    resolveSyncConflict,
+    resolveAllSyncConflicts,
+    syncEditorName,
+    setSyncEditorName,
+    unsyncedChanges,
+    linkedFileName,
+    supportsFileSync,
+    isSyncing,
+    pendingConflicts,
     resetToTemplate,
     saveSnapshot,
     restoreSnapshot,
@@ -126,6 +142,7 @@ export default function App() {
   const [showHuddleRunner, setShowHuddleRunner] = useState<boolean>(false);
   const [showStickyNotes, setShowStickyNotes] = useState<boolean>(false);
   const [showHuddleScribe, setShowHuddleScribe] = useState<boolean>(false);
+  const [showJsonSyncModal, setShowJsonSyncModal] = useState<boolean>(false);
   const [boardSearchQuery, setBoardSearchQuery] = useState<string>('');
   const [backupToast, setBackupToast] = useState<string | null>(null);
 
@@ -550,6 +567,48 @@ export default function App() {
 
         {/* Quick Actions */}
         <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            disabled={isSyncing}
+            onClick={async () => {
+              if (linkedFileName && pendingConflicts.length === 0) {
+                const res = await syncNow();
+                setBackupToast(res.message);
+                setTimeout(() => setBackupToast(null), 4000);
+                if (res.conflictCount && res.conflictCount > 0) {
+                  setShowJsonSyncModal(true);
+                }
+              } else {
+                await syncNow();
+                setShowJsonSyncModal(true);
+              }
+            }}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer border disabled:opacity-60 ${
+              pendingConflicts.length > 0
+                ? 'bg-rose-50 hover:bg-rose-100 text-rose-800 border-rose-300'
+                : unsyncedChanges > 0
+                  ? 'bg-[#FFFBEB] hover:bg-[#FEF3C7] text-[#1F2328] border-[#FFC20E]'
+                  : 'bg-white hover:bg-[#F7F8F9] text-[#262A2E] border-gray-200'
+            }`}
+            title={
+              linkedFileName
+                ? `Manual Sync with "${linkedFileName}" (v${state.syncMeta?.rev || 1})`
+                : `Team JSON Sync — check open tabs, smart-merge or export JSON (v${state.syncMeta?.rev || 1})`
+            }
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''} ${pendingConflicts.length > 0 ? 'text-rose-600' : 'text-[#262A2E]'}`} />
+            <span>{isSyncing ? 'Syncing' : 'Sync'}</span>
+            {pendingConflicts.length > 0 ? (
+              <span className="bg-rose-600 text-white text-[10px] font-mono px-1.5 rounded-full font-bold">
+                {pendingConflicts.length}
+              </span>
+            ) : unsyncedChanges > 0 ? (
+              <span className="bg-[#FFC20E] text-[#1F2328] text-[10px] font-mono px-1.5 rounded-full font-bold">
+                {unsyncedChanges}
+              </span>
+            ) : null}
+          </button>
+
           <button
             type="button"
             onClick={() => setShowStickyNotes(!showStickyNotes)}
@@ -1663,21 +1722,28 @@ export default function App() {
             <BackupPanel
               onExport={exportBackup}
               onImport={importBackup}
+              onMergeImport={mergeJsonBackup}
+              onReplaceImport={replaceJsonBackup}
               onReset={resetToTemplate}
               onLoadLinkedOperations={loadLinkedOperationsFile}
+              onOpenSyncModal={() => setShowJsonSyncModal(true)}
+              syncMeta={state.syncMeta}
+              unsyncedChanges={unsyncedChanges}
+              linkedFileName={linkedFileName}
+              pendingConflictsCount={pendingConflicts.length}
             />
 
             <div className="bg-[#F7F8F9] border border-gray-200 p-5 rounded-xl space-y-3">
               <h4 className="text-xs font-bold text-[#262A2E] uppercase tracking-wider flex items-center gap-1.5 font-mono">
                 <BookOpen className="w-4 h-4 text-[#E5AE00]" />
-                Understanding Huddleboard Backup Operations
+                Understanding Multi-User JSON Sync
               </h4>
               <div className="text-xs text-[#4B5563] space-y-2 leading-relaxed">
                 <p>
-                  <strong>Portable Backups:</strong> Exporting a JSON backup preserves all 5-Why root cause diagrams, daily checklists, project matrices, and action plans in a single file.
+                  <strong>Smart Merge (Safe for Teams):</strong> When two people edit the board using the same backup JSON, use <strong>Sync</strong> at the top or <strong>Smart Merge JSON</strong> to combine additions and updates from both copies without overwriting each other.
                 </p>
                 <p>
-                  <strong>Team Sharing:</strong> Export at the end of a shift stand-up so other coordinators can import and sync the board configuration immediately.
+                  <strong>Shared File Link (Chrome/Edge):</strong> Link your JSON file inside OneDrive, SharePoint, Teams, or a shared folder once — clicking <strong>Sync</strong> pulls teammate changes, merges safely, and writes back in one click.
                 </p>
               </div>
             </div>
@@ -1753,6 +1819,28 @@ export default function App() {
           </div>
         </div>
       )}
+
+      {/* TEAM JSON SYNC MODAL */}
+      <JsonSyncModal
+        isOpen={showJsonSyncModal}
+        onClose={() => setShowJsonSyncModal(false)}
+        editorName={syncEditorName}
+        onEditorNameChange={setSyncEditorName}
+        syncMeta={state.syncMeta}
+        unsyncedChanges={unsyncedChanges}
+        linkedFileName={linkedFileName}
+        supportsFileSync={supportsFileSync}
+        isSyncing={isSyncing}
+        pendingConflicts={pendingConflicts}
+        onSyncNow={syncNow}
+        onLinkFile={linkSharedJsonFile}
+        onUnlinkFile={unlinkSharedJsonFile}
+        onMergeJson={mergeJsonBackup}
+        onReplaceJson={replaceJsonBackup}
+        onExportBackup={exportBackup}
+        onResolveConflict={resolveSyncConflict}
+        onResolveAllConflicts={resolveAllSyncConflicts}
+      />
     </div>
   );
 }

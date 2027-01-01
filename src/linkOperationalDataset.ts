@@ -1,6 +1,6 @@
 /**
- * Converter and linker for legacy Pulse/Operations JSON datasets (v5.x, e.g. File_to_link_448336d1.json).
- * Converts tasks, archived items, projects, ideas, KPIs (with daily logs), OKRs, users,
+ * Converter and linker for legacy Pulse/Operations JSON datasets (v5.x, e.g. File_to_link_9cd5f8bf.json).
+ * Converts tasks, projects, ideas, KPIs (with daily logs), OKRs, users,
  * bookings, safety records, SSQDCC lists, daily follow-ups, daily agenda, general notes,
  * and stand-up topic notes into the Pulse Board AppState schema.
  */
@@ -275,6 +275,9 @@ export function convertOperationalDataToAppState(
       const taskEmpId = getEmpIdByName(t.owner) || empId;
       const metaNotes: string[] = [];
       if (t.notes?.trim()) metaNotes.push(t.notes.trim());
+      if (t.originalDueDate && t.dueDate && t.originalDueDate !== t.dueDate) {
+        metaNotes.push(`Orig Due: ${t.originalDueDate}`);
+      }
       if (typeof t.hours === 'number' && t.hours > 0) metaNotes.push(`Planned Hours: ${t.hours}h`);
       return {
         id: t.id || `pt-${idx}-${tIdx}`,
@@ -367,6 +370,9 @@ export function convertOperationalDataToAppState(
     if (typeof t.progress === 'number') noteParts.push(`Progress: ${t.progress}%`);
     if (typeof t.hours === 'number' && t.hours > 0) noteParts.push(`Planned: ${t.hours}h`);
     if (t.startDate) noteParts.push(`Start: ${t.startDate}`);
+    if (t.originalDueDate && t.dueDate && t.originalDueDate !== t.dueDate) {
+      noteParts.push(`Orig Due: ${t.originalDueDate}`);
+    }
     if (t.project && projectById.has(t.project)) {
       noteParts.push(`Project: ${projectById.get(t.project)!.name.trim()}`);
     }

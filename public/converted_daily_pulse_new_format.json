@@ -74,7 +74,7 @@
       "ownerEmployeeId": "emp-user-1",
       "targetLaunchDate": "2026-11-30",
       "overallStatus": "amber",
-      "lastUpdated": "2026-12-21",
+      "lastUpdated": "2027-01-01",
       "customCategories": [
         "Scope",
         "Priority",
@@ -95,9 +95,9 @@
           "targetDate": "2026-11-30",
           "startDate": "2025-09-01",
           "assignedToEmployeeId": "emp-user-1",
-          "progressPercent": 10,
+          "progressPercent": 4,
           "budget": 320000,
-          "costActual": 32000,
+          "costActual": 12800,
           "notes": "Project Added",
           "subPoints": []
         }
@@ -105,14 +105,13 @@
     },
     {
       "id": "djq1k8bny",
-      "name": "SmartROC T45 - 7 machine",
+      "name": "SmartROC T45",
       "code": "SMARTROC",
-      "description": "Task will open till completion of 7th machine",
       "owner": "Aditya Shitut",
       "ownerEmployeeId": "emp-user-1",
-      "targetLaunchDate": "2026-12-31",
-      "overallStatus": "green",
-      "lastUpdated": "2026-12-21",
+      "targetLaunchDate": "2026-02-28",
+      "overallStatus": "amber",
+      "lastUpdated": "2027-01-01",
       "customCategories": [
         "Scope",
         "Priority",
@@ -127,16 +126,15 @@
         {
           "id": "pt-djq1k8bny-init",
           "category": "Scope",
-          "title": "SmartROC T45 - 7 machine - Operational Scope & Baseline Setup",
+          "title": "SmartROC T45 - Operational Scope & Baseline Setup",
           "priority": "high",
           "status": "in-progress",
-          "targetDate": "2026-12-31",
-          "startDate": "2026-08-01",
+          "targetDate": "2026-02-28",
+          "startDate": "2026-01-01",
           "assignedToEmployeeId": "emp-user-1",
-          "progressPercent": 90,
-          "budget": 100000,
-          "costActual": 90000,
-          "notes": "Task will open till completion of 7th machine",
+          "progressPercent": 62,
+          "budget": 80000,
+          "costActual": 49600,
           "subPoints": []
         }
       ]
@@ -150,7 +148,7 @@
       "ownerEmployeeId": "emp-user-9",
       "targetLaunchDate": "2026-02-28",
       "overallStatus": "amber",
-      "lastUpdated": "2026-12-21",
+      "lastUpdated": "2027-01-01",
       "customCategories": [
         "Scope",
         "Priority",
@@ -187,7 +185,7 @@
       "ownerEmployeeId": "emp-user-4",
       "targetLaunchDate": "2026-12-31",
       "overallStatus": "amber",
-      "lastUpdated": "2026-12-21",
+      "lastUpdated": "2027-01-01",
       "customCategories": [
         "Scope",
         "Priority",
@@ -223,7 +221,7 @@
       "ownerEmployeeId": "emp-user-4",
       "targetLaunchDate": "2026-12-31",
       "overallStatus": "amber",
-      "lastUpdated": "2026-12-21",
+      "lastUpdated": "2027-01-01",
       "customCategories": [
         "Scope",
         "Priority",
@@ -259,7 +257,7 @@
       "ownerEmployeeId": "emp-user-4",
       "targetLaunchDate": "2026-06-30",
       "overallStatus": "amber",
-      "lastUpdated": "2026-12-21",
+      "lastUpdated": "2027-01-01",
       "customCategories": [
         "Scope",
         "Priority",
@@ -295,7 +293,7 @@
       "ownerEmployeeId": "emp-user-4",
       "targetLaunchDate": "2026-12-31",
       "overallStatus": "amber",
-      "lastUpdated": "2026-12-21",
+      "lastUpdated": "2027-01-01",
       "customCategories": [
         "Scope",
         "Priority",
@@ -332,7 +330,7 @@
       "ownerEmployeeId": "emp-user-4",
       "targetLaunchDate": "2026-12-31",
       "overallStatus": "amber",
-      "lastUpdated": "2026-12-21",
+      "lastUpdated": "2027-01-01",
       "customCategories": [
         "Scope",
         "Priority",
@@ -369,7 +367,7 @@
       "ownerEmployeeId": "emp-user-5",
       "targetLaunchDate": "2026-02-02",
       "overallStatus": "amber",
-      "lastUpdated": "2026-12-21",
+      "lastUpdated": "2027-01-01",
       "customCategories": [
         "Scope",
         "Priority",
@@ -405,7 +403,7 @@
       "ownerEmployeeId": "emp-user-4",
       "targetLaunchDate": "2026-12-31",
       "overallStatus": "amber",
-      "lastUpdated": "2026-12-21",
+      "lastUpdated": "2027-01-01",
       "customCategories": [
         "Scope",
         "Priority",
@@ -442,7 +440,7 @@
       "ownerEmployeeId": "emp-user-8",
       "targetLaunchDate": "2026-01-09",
       "overallStatus": "amber",
-      "lastUpdated": "2026-12-21",
+      "lastUpdated": "2027-01-01",
       "customCategories": [
         "Scope",
         "Priority",
@@ -480,7 +478,7 @@
       "ownerEmployeeId": "emp-user-10",
       "targetLaunchDate": "2027-02-07",
       "overallStatus": "amber",
-      "lastUpdated": "2026-12-21",
+      "lastUpdated": "2027-01-01",
       "customCategories": [
         "Scope",
         "Priority",
@@ -518,7 +516,7 @@
       "ownerEmployeeId": "emp-user-10",
       "targetLaunchDate": "2027-02-28",
       "overallStatus": "amber",
-      "lastUpdated": "2026-12-21",
+      "lastUpdated": "2027-01-01",
       "customCategories": [
         "Scope",
         "Priority",
@@ -550,6 +548,19 @@
   ],
   "activeProjectId": "gnzrhlnh6",
   "actionItems": [
+    {
+      "id": "jn6r53df4",
+      "pillar": "Delivery",
+      "title": "ST22",
+      "owner": "Engineering",
+      "dueDate": "2026-12-31",
+      "status": "in-progress",
+      "priority": "medium",
+      "isRepetitive": false,
+      "recurrence": "none",
+      "completedCount": 0,
+      "notes": "Category: Support Required · Progress: 11% · Planned: 40h · Start: 2026-10-14"
+    },
     {
       "id": "trtq2ojmf",
       "pillar": "Delivery",
@@ -587,7 +598,7 @@
       "isRepetitive": false,
       "recurrence": "none",
       "completedCount": 0,
-      "notes": "Category: Support Required · Progress: 100% · Planned: 2h · Start: 2026-01-01"
+      "notes": "Category: Support Required · Progress: 100% · Planned: 2h · Start: 2026-01-01 · Orig Due: 2026-01-02"
     },
     {
       "id": "s0oas1l0y",
@@ -900,19 +911,6 @@
       "recurrence": "none",
       "completedCount": 0,
       "notes": "Category: Task Wise Activity · Progress: 20% · Planned: 100h · Start: 2026-05-19"
-    },
-    {
-      "id": "jn6r53df4",
-      "pillar": "Delivery",
-      "title": "ST22",
-      "owner": "Engineering",
-      "dueDate": "2026-12-31",
-      "status": "in-progress",
-      "priority": "medium",
-      "isRepetitive": false,
-      "recurrence": "none",
-      "completedCount": 0,
-      "notes": "Category: Support Required · Progress: 11% · Planned: 40h · Start: 2026-10-14"
     },
     {
       "id": "6deg22jx2",
@@ -4684,17 +4682,17 @@
       "date": "2026-04-03"
     },
     {
-      "id": "n4ffqe4b4",
+      "id": "xn99sbn5d",
       "employeeId": "emp-user-4",
-      "taskTitle": "Daily Meetings + Meet others",
+      "taskTitle": "working on MT33G BOM",
       "plannedHours": 1,
       "actualHours": 1,
       "date": "2026-05-29"
     },
     {
-      "id": "fszya39hq",
+      "id": "kecahh7zt",
       "employeeId": "emp-user-4",
-      "taskTitle": "PPT preparation for CN",
+      "taskTitle": "Working on RCS program troubleshooting",
       "plannedHours": 2,
       "actualHours": 2,
       "date": "2026-05-29"
@@ -4708,19 +4706,19 @@
       "date": "2026-05-29"
     },
     {
-      "id": "kecahh7zt",
+      "id": "n4ffqe4b4",
       "employeeId": "emp-user-4",
-      "taskTitle": "Working on RCS program troubleshooting",
-      "plannedHours": 2,
-      "actualHours": 2,
+      "taskTitle": "Daily Meetings + Meet others",
+      "plannedHours": 1,
+      "actualHours": 1,
       "date": "2026-05-29"
     },
     {
-      "id": "xn99sbn5d",
+      "id": "fszya39hq",
       "employeeId": "emp-user-4",
-      "taskTitle": "working on MT33G BOM",
-      "plannedHours": 1,
-      "actualHours": 1,
+      "taskTitle": "PPT preparation for CN",
+      "plannedHours": 2,
+      "actualHours": 2,
       "date": "2026-05-29"
     }
   ],
@@ -4875,7 +4873,7 @@
   "widgets": [
     {
       "id": "kpi-ouq7x74i2",
-      "title": "URE Nos of MO Received & Approved in Sales Portal",
+      "title": "Nos of MO Received & Approved in Sales Portal",
       "pillar": "Delivery",
       "level": "daily",
       "type": "numeric",
@@ -4888,7 +4886,7 @@
     },
     {
       "id": "kpi-bz95vm9vo",
-      "title": "URE Nos of BOM Prepared in TC & M3",
+      "title": "Nos of BOM Prepared in TC & M3",
       "pillar": "Quality",
       "level": "daily",
       "type": "numeric",
@@ -4901,7 +4899,7 @@
     },
     {
       "id": "kpi-m3qozv217",
-      "title": "URE No of Kaizen Received",
+      "title": "No of Kaizen Received",
       "pillar": "Sustainability",
       "level": "daily",
       "type": "numeric",
@@ -4914,7 +4912,7 @@
     },
     {
       "id": "kpi-6tbeur9mr",
-      "title": "URE No of BOM errors in R&D approved BOM",
+      "title": "No of BOM errors in R&D approved BOM",
       "pillar": "Quality",
       "level": "daily",
       "type": "numeric",
@@ -5010,8 +5008,8 @@
     },
     {
       "id": "okr-81ofc2xyb",
-      "title": "OKR: TIA Report Risk Observations",
-      "pillar": "Safety",
+      "title": "OKR: Report Risk Observations",
+      "pillar": "Delivery",
       "level": "daily",
       "type": "numeric",
       "unit": "TIA",
@@ -5019,7 +5017,7 @@
       "actual": 0,
       "state": "red",
       "owner": "Safety Team",
-      "description": "Number of TIA : 48"
+      "description": "Number of TIA : 48; 2 Nos - Sajnay Buwa"
     },
     {
       "id": "w-prj-gnzrhlnh6",
@@ -5034,14 +5032,14 @@
     },
     {
       "id": "w-prj-djq1k8bny",
-      "title": "SmartROC T45 - 7 machine",
+      "title": "SmartROC T45",
       "pillar": "Cost",
       "level": "daily",
       "type": "projectMatrix",
       "state": "green",
       "projectId": "djq1k8bny",
       "owner": "Aditya Shitut",
-      "description": "Task will open till completion of 7th machine"
+      "description": "Live synced project tracking for SmartROC T45 (SMARTROC)."
     },
     {
       "id": "w-prj-o6567pwp8",
@@ -5170,7 +5168,7 @@
       "widgets": [
         {
           "id": "kpi-ouq7x74i2",
-          "title": "URE Nos of MO Received & Approved in Sales Portal",
+          "title": "Nos of MO Received & Approved in Sales Portal",
           "pillar": "Delivery",
           "level": "daily",
           "type": "numeric",
@@ -5183,7 +5181,7 @@
         },
         {
           "id": "kpi-bz95vm9vo",
-          "title": "URE Nos of BOM Prepared in TC & M3",
+          "title": "Nos of BOM Prepared in TC & M3",
           "pillar": "Quality",
           "level": "daily",
           "type": "numeric",
@@ -5196,7 +5194,7 @@
         },
         {
           "id": "kpi-m3qozv217",
-          "title": "URE No of Kaizen Received",
+          "title": "No of Kaizen Received",
           "pillar": "Sustainability",
           "level": "daily",
           "type": "numeric",
@@ -5209,7 +5207,7 @@
         },
         {
           "id": "kpi-6tbeur9mr",
-          "title": "URE No of BOM errors in R&D approved BOM",
+          "title": "No of BOM errors in R&D approved BOM",
           "pillar": "Quality",
           "level": "daily",
           "type": "numeric",
@@ -5305,8 +5303,8 @@
         },
         {
           "id": "okr-81ofc2xyb",
-          "title": "OKR: TIA Report Risk Observations",
-          "pillar": "Safety",
+          "title": "OKR: Report Risk Observations",
+          "pillar": "Delivery",
           "level": "daily",
           "type": "numeric",
           "unit": "TIA",
@@ -5314,7 +5312,7 @@
           "actual": 0,
           "state": "red",
           "owner": "Safety Team",
-          "description": "Number of TIA : 48"
+          "description": "Number of TIA : 48; 2 Nos - Sajnay Buwa"
         },
         {
           "id": "w-prj-gnzrhlnh6",
@@ -5329,14 +5327,14 @@
         },
         {
           "id": "w-prj-djq1k8bny",
-          "title": "SmartROC T45 - 7 machine",
+          "title": "SmartROC T45",
           "pillar": "Cost",
           "level": "daily",
           "type": "projectMatrix",
           "state": "green",
           "projectId": "djq1k8bny",
           "owner": "Aditya Shitut",
-          "description": "Task will open till completion of 7th machine"
+          "description": "Live synced project tracking for SmartROC T45 (SMARTROC)."
         },
         {
           "id": "w-prj-o6567pwp8",
@@ -5463,6 +5461,19 @@
       "deviations": [],
       "actionItems": [
         {
+          "id": "jn6r53df4",
+          "pillar": "Delivery",
+          "title": "ST22",
+          "owner": "Engineering",
+          "dueDate": "2026-12-31",
+          "status": "in-progress",
+          "priority": "medium",
+          "isRepetitive": false,
+          "recurrence": "none",
+          "completedCount": 0,
+          "notes": "Category: Support Required · Progress: 11% · Planned: 40h · Start: 2026-10-14"
+        },
+        {
           "id": "trtq2ojmf",
           "pillar": "Delivery",
           "title": "ARD35 MarkII Operation numbers updation",
@@ -5499,7 +5510,7 @@
           "isRepetitive": false,
           "recurrence": "none",
           "completedCount": 0,
-          "notes": "Category: Support Required · Progress: 100% · Planned: 2h · Start: 2026-01-01"
+          "notes": "Category: Support Required · Progress: 100% · Planned: 2h · Start: 2026-01-01 · Orig Due: 2026-01-02"
         },
         {
           "id": "s0oas1l0y",
@@ -5812,19 +5823,6 @@
           "recurrence": "none",
           "completedCount": 0,
           "notes": "Category: Task Wise Activity · Progress: 20% · Planned: 100h · Start: 2026-05-19"
-        },
-        {
-          "id": "jn6r53df4",
-          "pillar": "Delivery",
-          "title": "ST22",
-          "owner": "Engineering",
-          "dueDate": "2026-12-31",
-          "status": "in-progress",
-          "priority": "medium",
-          "isRepetitive": false,
-          "recurrence": "none",
-          "completedCount": 0,
-          "notes": "Category: Support Required · Progress: 11% · Planned: 40h · Start: 2026-10-14"
         },
         {
           "id": "6deg22jx2",
@@ -9706,6 +9704,30 @@
           "date": "2026-04-03"
         },
         {
+          "id": "xn99sbn5d",
+          "employeeId": "emp-user-4",
+          "taskTitle": "working on MT33G BOM",
+          "plannedHours": 1,
+          "actualHours": 1,
+          "date": "2026-05-29"
+        },
+        {
+          "id": "kecahh7zt",
+          "employeeId": "emp-user-4",
+          "taskTitle": "Working on RCS program troubleshooting",
+          "plannedHours": 2,
+          "actualHours": 2,
+          "date": "2026-05-29"
+        },
+        {
+          "id": "tobh46g1t",
+          "employeeId": "emp-user-4",
+          "taskTitle": "Item master update & structure creation",
+          "plannedHours": 2,
+          "actualHours": 2,
+          "date": "2026-05-29"
+        },
+        {
           "id": "n4ffqe4b4",
           "employeeId": "emp-user-4",
           "taskTitle": "Daily Meetings + Meet others",
@@ -9720,30 +9742,6 @@
           "plannedHours": 2,
           "actualHours": 2,
           "date": "2026-05-29"
-        },
-        {
-          "id": "tobh46g1t",
-          "employeeId": "emp-user-4",
-          "taskTitle": "Item master update & structure creation",
-          "plannedHours": 2,
-          "actualHours": 2,
-          "date": "2026-05-29"
-        },
-        {
-          "id": "kecahh7zt",
-          "employeeId": "emp-user-4",
-          "taskTitle": "Working on RCS program troubleshooting",
-          "plannedHours": 2,
-          "actualHours": 2,
-          "date": "2026-05-29"
-        },
-        {
-          "id": "xn99sbn5d",
-          "employeeId": "emp-user-4",
-          "taskTitle": "working on MT33G BOM",
-          "plannedHours": 1,
-          "actualHours": 1,
-          "date": "2026-05-29"
         }
       ],
       "projectMatrices": [
@@ -9756,7 +9754,7 @@
           "ownerEmployeeId": "emp-user-1",
           "targetLaunchDate": "2026-11-30",
           "overallStatus": "amber",
-          "lastUpdated": "2026-12-21",
+          "lastUpdated": "2027-01-01",
           "customCategories": [
             "Scope",
             "Priority",
@@ -9777,9 +9775,9 @@
               "targetDate": "2026-11-30",
               "startDate": "2025-09-01",
               "assignedToEmployeeId": "emp-user-1",
-              "progressPercent": 10,
+              "progressPercent": 4,
               "budget": 320000,
-              "costActual": 32000,
+              "costActual": 12800,
               "notes": "Project Added",
               "subPoints": []
             }
@@ -9787,14 +9785,13 @@
         },
         {
           "id": "djq1k8bny",
-          "name": "SmartROC T45 - 7 machine",
+          "name": "SmartROC T45",
           "code": "SMARTROC",
-          "description": "Task will open till completion of 7th machine",
           "owner": "Aditya Shitut",
           "ownerEmployeeId": "emp-user-1",
-          "targetLaunchDate": "2026-12-31",
-          "overallStatus": "green",
-          "lastUpdated": "2026-12-21",
+          "targetLaunchDate": "2026-02-28",
+          "overallStatus": "amber",
+          "lastUpdated": "2027-01-01",
           "customCategories": [
             "Scope",
             "Priority",
@@ -9809,16 +9806,15 @@
             {
               "id": "pt-djq1k8bny-init",
               "category": "Scope",
-              "title": "SmartROC T45 - 7 machine - Operational Scope & Baseline Setup",
+              "title": "SmartROC T45 - Operational Scope & Baseline Setup",
               "priority": "high",
               "status": "in-progress",
-              "targetDate": "2026-12-31",
-              "startDate": "2026-08-01",
+              "targetDate": "2026-02-28",
+              "startDate": "2026-01-01",
               "assignedToEmployeeId": "emp-user-1",
-              "progressPercent": 90,
-              "budget": 100000,
-              "costActual": 90000,
-              "notes": "Task will open till completion of 7th machine",
+              "progressPercent": 62,
+              "budget": 80000,
+              "costActual": 49600,
               "subPoints": []
             }
           ]
@@ -9832,7 +9828,7 @@
           "ownerEmployeeId": "emp-user-9",
           "targetLaunchDate": "2026-02-28",
           "overallStatus": "amber",
-          "lastUpdated": "2026-12-21",
+          "lastUpdated": "2027-01-01",
           "customCategories": [
             "Scope",
             "Priority",
@@ -9869,7 +9865,7 @@
           "ownerEmployeeId": "emp-user-4",
           "targetLaunchDate": "2026-12-31",
           "overallStatus": "amber",
-          "lastUpdated": "2026-12-21",
+          "lastUpdated": "2027-01-01",
           "customCategories": [
             "Scope",
             "Priority",
@@ -9905,7 +9901,7 @@
           "ownerEmployeeId": "emp-user-4",
           "targetLaunchDate": "2026-12-31",
           "overallStatus": "amber",
-          "lastUpdated": "2026-12-21",
+          "lastUpdated": "2027-01-01",
           "customCategories": [
             "Scope",
             "Priority",
@@ -9941,7 +9937,7 @@
           "ownerEmployeeId": "emp-user-4",
           "targetLaunchDate": "2026-06-30",
           "overallStatus": "amber",
-          "lastUpdated": "2026-12-21",
+          "lastUpdated": "2027-01-01",
           "customCategories": [
             "Scope",
             "Priority",
@@ -9977,7 +9973,7 @@
           "ownerEmployeeId": "emp-user-4",
           "targetLaunchDate": "2026-12-31",
           "overallStatus": "amber",
-          "lastUpdated": "2026-12-21",
+          "lastUpdated": "2027-01-01",
           "customCategories": [
             "Scope",
             "Priority",
@@ -10014,7 +10010,7 @@
           "ownerEmployeeId": "emp-user-4",
           "targetLaunchDate": "2026-12-31",
           "overallStatus": "amber",
-          "lastUpdated": "2026-12-21",
+          "lastUpdated": "2027-01-01",
           "customCategories": [
             "Scope",
             "Priority",
@@ -10051,7 +10047,7 @@
           "ownerEmployeeId": "emp-user-5",
           "targetLaunchDate": "2026-02-02",
           "overallStatus": "amber",
-          "lastUpdated": "2026-12-21",
+          "lastUpdated": "2027-01-01",
           "customCategories": [
             "Scope",
             "Priority",
@@ -10087,7 +10083,7 @@
           "ownerEmployeeId": "emp-user-4",
           "targetLaunchDate": "2026-12-31",
           "overallStatus": "amber",
-          "lastUpdated": "2026-12-21",
+          "lastUpdated": "2027-01-01",
           "customCategories": [
             "Scope",
             "Priority",
@@ -10124,7 +10120,7 @@
           "ownerEmployeeId": "emp-user-8",
           "targetLaunchDate": "2026-01-09",
           "overallStatus": "amber",
-          "lastUpdated": "2026-12-21",
+          "lastUpdated": "2027-01-01",
           "customCategories": [
             "Scope",
             "Priority",
@@ -10162,7 +10158,7 @@
           "ownerEmployeeId": "emp-user-10",
           "targetLaunchDate": "2027-02-07",
           "overallStatus": "amber",
-          "lastUpdated": "2026-12-21",
+          "lastUpdated": "2027-01-01",
           "customCategories": [
             "Scope",
             "Priority",
@@ -10200,7 +10196,7 @@
           "ownerEmployeeId": "emp-user-10",
           "targetLaunchDate": "2027-02-28",
           "overallStatus": "amber",
-          "lastUpdated": "2026-12-21",
+          "lastUpdated": "2027-01-01",
           "customCategories": [
             "Scope",
             "Priority",

@@ -49,6 +49,7 @@ export interface StickyNote {
   createdAt: string;
   pinned?: boolean;
   drawingUrl?: string;
+  updatedAt?: string;
 }
 
 export interface MatrixSubPoint {
@@ -61,6 +62,7 @@ export interface MatrixSubPoint {
   costEstimate?: number;
   costActual?: number;
   attachments?: Attachment[];
+  updatedAt?: string;
 }
 
 export interface MatrixPoint {
@@ -80,6 +82,7 @@ export interface MatrixPoint {
   pinned?: boolean;
   attachments?: Attachment[];
   subPoints: MatrixSubPoint[];
+  updatedAt?: string;
 }
 
 export interface ProjectTrackRecord {
@@ -95,6 +98,7 @@ export interface ProjectTrackRecord {
   customCategories?: string[];
   hiddenCategories?: string[];
   lastUpdated?: string;
+  updatedAt?: string;
 }
 
 export interface CompletionDateRevision {
@@ -129,6 +133,7 @@ export interface MetricWidget {
   excelRule?: ExcelSyncRule; // Custom Excel dynamic cell mapping rule
   projectId?: string; // For projectMatrix widget linking
   pinned?: boolean;
+  updatedAt?: string;
 }
 
 export interface Deviation {
@@ -146,6 +151,7 @@ export interface Deviation {
   ishikawaCategory?: 'Machine' | 'Method' | 'Manpower' | 'Material'; // Lean Ishikawa classification
   fundedAmount?: number; // Linked Strategic Capex funding
   attachments?: Attachment[];
+  updatedAt?: string;
 }
 
 export type RecurrenceFrequency = 'none' | 'daily' | 'weekly' | 'biweekly' | 'monthly' | 'quarterly';
@@ -165,6 +171,7 @@ export interface ActionItem {
   recurrence?: RecurrenceFrequency;
   lastCompletedDate?: string;
   completedCount?: number;
+  updatedAt?: string;
 }
 
 export interface TeamConfig {
@@ -177,6 +184,7 @@ export interface Employee {
   id: string;
   name: string;
   monthlyAvailableHours: number;
+  updatedAt?: string;
 }
 
 export interface TaskTimeBooking {
@@ -186,6 +194,40 @@ export interface TaskTimeBooking {
   plannedHours: number;
   actualHours: number;
   date: string;
+  updatedAt?: string;
+}
+
+export interface SyncMeta {
+  rev: number;
+  updatedAt: string;
+  updatedBy: string;
+  lastSyncedAt?: string;
+  source?: string;
+}
+
+export type SyncCollectionKey =
+  | 'widgets'
+  | 'actionItems'
+  | 'deviations'
+  | 'projectMatrices'
+  | 'employees'
+  | 'timeBookings'
+  | 'stickyNotes'
+  | 'safetyCross'
+  | 'safetyNotes';
+
+export interface SyncConflict {
+  id: string;
+  collection: SyncCollectionKey;
+  itemId: string;
+  projectId?: string;
+  title: string;
+  localSummary: string;
+  incomingSummary: string;
+  localValue: unknown;
+  incomingValue: unknown;
+  localUpdatedAt?: string;
+  incomingUpdatedAt?: string;
 }
 
 export interface AppStateSnapshot {
@@ -209,10 +251,14 @@ export interface AppState {
   actionItems: ActionItem[];
   safetyCross: { [dayIndex: number]: 'green' | 'red' | 'amber' | 'none' }; // for safety calendar (1-31)
   safetyNotes?: { [dayIndex: number]: string }; // Note-taking per calendar day
+  safetyCrossUpdatedAt?: { [dayIndex: number]: string };
+  safetyNotesUpdatedAt?: { [dayIndex: number]: string };
   employees?: Employee[];
   timeBookings?: TaskTimeBooking[];
   projectMatrices?: ProjectTrackRecord[];
   activeProjectId?: string;
   stickyNotes?: StickyNote[];
   history?: { [dateString: string]: AppStateSnapshot };
+  deletedIds?: { [id: string]: string };
+  syncMeta?: SyncMeta;
 }
